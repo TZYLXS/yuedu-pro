@@ -1280,6 +1280,10 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                     append("飞牛已入库（").append(status.ifEmpty { "queued" }).append("）")
                     append("，本机「手机解析待命」开着就由手机解析，解析完网页书架就能读")
                 }
+                if (name.endsWith(".nb", true) && r.optString("name").endsWith(".md", true)) {
+                    append("\n服务端 4.0.5 已把 .nb 转成 Markdown 入库（")
+                        .append(r.optString("name")).append("），网页书架直接可读")
+                }
                 if (sha.isNotEmpty()) append("\nsha1 ").append(sha)
             }
         }.onSuccess { summary ->

@@ -12,6 +12,18 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/11/30（4.0.5.1）**
+
+* 跟进上游 `v4.0.3` → `v4.0.4` → `v4.0.5`（main `b584ce3`，2026-11-29T21:45:30Z，`release(v4.0.5): 服务端 .nb→md 内置转换`）
+* 协议新增 §18「鉴权与访问模式（4.0.3+）」：默认 `accessMode=wan`，除 `/api/health`、`/api/login`、`/api/connect/pair` 外所有 `/api/*` 需 `X-Api-Token`、`?token=` 或登录 cookie `fr_token`；`lan` 模式仅私网免登录
+* 鉴权变更点：`GET /api/config` 不再返回 `uploadToken`（改由 `GET /api/secrets` 读）；`/api/m/ebook/upload` 只认 `X-Upload-Token`/`?token=` 的上传令牌；`POST /api/config` 白名单（`apiToken`/`uploadToken`/`accounts`/`cookies`/`treClientToken` 不可写）；带 `Origin` 的跨站写请求 403
+* 核对结论：客户端主链路本就按 `X-Api-Token` 头鉴权，传书令牌每次 `GET /api/ebook/upload` 现取并按 `X-Upload-Token` 发送、遇 `401 code:"upload-token"` 自动重取一次，未依赖 `/api/config` 的 `uploadToken`，§18 不改接口与字段
+* 代码：`FnReaderRemote.explain()` 增加 401 登录门禁分支（正文含 `login`/`auth`/`accessmode`/`登录`），wan 模式没令牌时提示去网页登录取令牌或用「扫码接入」，不再笼统报「令牌不对」
+* 代码：传书完成提示补齐 4.0.5——上传 `.nb` 后服务端已转 Markdown 入库时，状态里回显转换后的 `.md` 文件名
+* 服务端同期（客户端契约不变）：4.0.4 `/api/m/ebook/part` 接受 TRE 令牌、TRE 配置归入「引擎与解析」并支持令牌有效期（天）；4.0.5 上传/扫描 `.nb` 由服务端转 `.md`（支持 FnParse FNBK1 容器），不再依赖大屏端转换
+* 自检：两仓编译通过，三包 `versionCode=4000501` `versionName=4.0.5.1`、无 debuggable；4.0.3+ 的 wan 登录门禁尚未连实机验证（灰度端 1124 仍为 4.0.2）
+* 版本：服务端 `4.0.5` → 客户端 `4.0.5.1` / versionCode `4000501`
+
 **2026/11/30（4.0.2.1）**
 
 * 跟进上游 `v4.0.0` → `v4.0.1` → `v4.0.2`（main `05ea98587`，2026-11-29T20:34:25Z，`release(v4.0.2): md 链路收口`）

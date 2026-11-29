@@ -1,7 +1,7 @@
 # APP 回传接受规范
 
-> 服务端依据：FnReader `4.0.2`（`docs/APP同步接口.md` 第 4 / 8.3.2 / 9 / 11 / 13 / 14 / 15 / 16 / 17 章，含 §17.2.1、§17.2.2、§17.8、§17.9）
-> 客户端：阅读Pro `4.0.2.1`（`io.legado.pro`）、安卓4.0 版 `4.0.2.1`（`io.legado.api19`）
+> 服务端依据：FnReader `4.0.5`（`docs/APP同步接口.md` 第 4 / 8.3.2 / 9 / 11 / 13 / 14 / 15 / 16 / 17 / 18 章，含 §17.2.1、§17.2.2、§17.8、§17.9、§18）
+> 客户端：阅读Pro `4.0.5.1`（`io.legado.pro`）、安卓4.0 版 `4.0.5.1`（`io.legado.api19`）
 > 本文写的是**服务端接收侧**的规矩：APP 往飞牛回传什么、字段怎么填、什么会被拒、什么会被合并。
 
 ## 0 通用约定
@@ -668,3 +668,14 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 客户端：阅读Pro `4.0.2.1`、安卓4.0 版 `4.0.2.1`，本版新增「扫码接入」入口与 `FnReaderRemote.pair()`
 - 版本：服务端 `4.0.2` → 客户端 `4.0.2.1` / `4000201`
 - 三包校验：`aapt2 badging` 应为 `versionCode=4000201` `versionName=4.0.2.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.2.1）**`
+
+## 33 客户端 4.0.5.1（2026-11-30）：跟进 §18 鉴权与访问模式
+
+- 服务端依据升至 FnReader `4.0.5`（main `b584ce3`，published 2026-11-29T21:46:09Z）
+- `docs/APP同步接口.md` 49,875 → 50,870 B（`8CEC784F…2E11356B18819EB3`），新增 §18：默认 `accessMode=wan`，除 `/api/health`、`/api/login`、`/api/connect/pair` 外所有 `/api/*` 需要 `X-Api-Token`、`?token=` 或登录 cookie `fr_token`；`lan` 模式仅私网免登录
+- `GET /api/config` 不再返回 `uploadToken`，改由 `GET /api/secrets` 读取；`/api/m/ebook/upload` 只认 `X-Upload-Token`/`?token=` 的上传令牌；`POST /api/config` 白名单（`apiToken`/`uploadToken`/`accounts`/`cookies`/`treClientToken` 不可写）；带 `Origin` 的跨站写请求 403
+- 客户端核对：主链路按 `X-Api-Token` 头鉴权，传书令牌每次 `GET /api/ebook/upload` 现取并按 `X-Upload-Token` 发送、`401 code:"upload-token"` 自动重取，未依赖 `/api/config` 的 `uploadToken`——§18 不改回传字段与路径
+- 客户端改动：`FnReaderRemote.explain()` 401 登录门禁分支（`login`/`auth`/`accessmode`/`登录`），wan 模式未取令牌时提示去网页登录或用「扫码接入」；传书 `.nb` 被服务端转 md 时回显新文件名（4.0.5）
+- 服务端 4.0.4：`/api/m/ebook/part` 接受 TRE 令牌，TRE 配置归入「引擎与解析」并支持有效期天；4.0.5：上传/扫描 `.nb` 由服务端转 `.md`（支持 FnParse FNBK1 容器）
+- 版本：服务端 `4.0.5` → 客户端 `4.0.5.1` / `4000501`
+- 三包校验：`aapt2 badging` 应为 `versionCode=4000501` `versionName=4.0.5.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.5.1）**`

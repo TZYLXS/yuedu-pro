@@ -862,6 +862,10 @@ object FnReaderRemote {
         val plain = body.trim()
         val lower = plain.lowercase()
         return when {
+            // 4.0.3 起默认广域网模式：除 /api/health、/api/login、/api/connect/pair 外都要过登录门禁
+            code == 401 && (lower.contains("\"login\"") || lower.contains("\"auth\"") ||
+                lower.contains("accessmode") || lower.contains("登录")) ->
+                "服务端开了登录校验（4.0.3 起广域网默认必须登录）：网页登录后在「设置 → 手机接入」取令牌，或用 App 的「扫码接入」换令牌"
             code == 401 || lower.contains("invalid token") || lower.contains("unauthorized") ->
                 "令牌不对或已被重置（FnReader 设置 → 手机接入 → 重置后，App 里要重新填）"
             code == 403 -> "令牌没有访问这个接口的权限（HTTP 403）"
