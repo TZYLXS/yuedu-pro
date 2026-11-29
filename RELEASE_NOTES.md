@@ -1,28 +1,28 @@
-# 阅读Pro 4.0.5.2
+# 阅读Pro 4.0.7.1
 
-本版不跟进新上游版本（FnReader 仍为 `v4.0.5`，main `b584ce3`，2026-11-29T21:45:30Z），修的是客户端自身缺陷：传书格式白名单写死，服务端已支持的 `md` / `nb` 传不上去。
+同步 FnReader `v4.0.7`（main `c2daa33`，2026-11-29T22:07:50Z，`release(v4.0.7): 搜索同名优先 + 阅读页换源按钮`，合并 4.0.6 的阅读页改进）。**本版仅同步服务端版本，无客户端代码改动。**
 
 ## 本版内容
 
-- 修 `FnReaderRemote.uploadEbook()` 的扩展名校验：原来用本地写死的 `UPLOAD_EXTS`（`pdf/mobi/prc/azw/azw3/epub/txt`）判断，`GET /api/ebook/upload` 返回的 `formats` 从来没被读过。服务端 `4.0.3` 起收 `md`、`4.0.5` 起收 `nb`（由服务端转 Markdown），客户端却在上传前就拦掉了，4.0.5.1 加的 `.nb→md` 回显分支实际走不到
-- 改为 `allowedUploadExts(info)`：以服务端 `formats` 为准（去 `.` 前缀、统一小写），服务端没返回或返回空时回落到本地清单 `LOCAL_UPLOAD_EXTS`，`4.0.2` 及以下老服务端行为完全不变
-- 拒绝提示改动态拼接：`服务端只接收 pdf / mobi / prc / azw / azw3 / epub / txt / md / nb，这个文件是 .xxx`，不再硬写 5 种
-- 效果：`.nb` 可直接选文件上传，服务端转 Markdown 入库后状态里回显 `.md` 文件名；`.md` 也能直接传；以后服务端加格式，客户端自动跟上
+- 上游 `v4.0.7` 合并 4.0.6：阅读页中间正文区动态 Markdown（头/尾保持静态）；目录为空或书源失效时保留阅读器外壳，显示「换源 / 重试 / 返回书架」
+- `/api/m/search` 只改了返回顺序：书名与搜索词同名优先、前缀其次、包含再次，稳定排序。**字段与结构不变**，客户端无需适配
+- 服务端其余改动都在 Web UI（`server.js` 搜索排序、`app.js`、`index.html`、`style.css`、`manifest`）
+- 保留上一版（4.0.5.2）的修复：传书扩展名改跟服务端 `GET /api/ebook/upload` 的 `formats`，`nb` / `md` 可直接上传，`.nb` 由服务端 4.0.5 转 Markdown
 
 ## 下载
 
-- `yuedu_pro_app_4.0.5.2-arm64.apk`（arm64-v8a）
-- `yuedu_pro_app_4.0.5.2-armv7.apk`（armeabi-v7a）
+- `yuedu_pro_app_4.0.7.1-arm64.apk`（arm64-v8a）
+- `yuedu_pro_app_4.0.7.1-armv7.apk`（armeabi-v7a）
 
 不确定选哪个：先装 arm64，闪退或提示「应用未安装」再换 armv7。
 
 ## 校验
 
-包名 `io.legado.pro`，版号 `4.0.5.2` / versionCode `4000502`，minSdk 24 / targetSdk 33，正式签名（v1+v2），无 debuggable。
+包名 `io.legado.pro`，版号 `4.0.7.1` / versionCode `4000701`，minSdk 24 / targetSdk 33，正式签名（v1+v2），无 debuggable。
 
 ## 说明
 
-- 传书格式最终由服务端决定：`formats` 里没有的扩展名照样会被拒，客户端只是不再自作主张
-- `.nb` 要服务端 `4.0.5` 及以上才会转 Markdown；更老的服务端会返回 400 `code:"nb-convert"` 或直接拒收
+- 搜索排序变化只影响结果顺序，不影响客户端解析
+- `.nb` 转 Markdown 仍需服务端 ≥4.0.5；`md` 上传需 ≥4.0.3
 - 本版无接口、字段、鉴权变化，已配对设备升级后配置不变
 
