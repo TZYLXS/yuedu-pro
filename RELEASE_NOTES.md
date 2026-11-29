@@ -1,28 +1,30 @@
-# 阅读Pro 4.0.7.1
+# 阅读Pro 4.0.8.1
 
-同步 FnReader `v4.0.7`（main `c2daa33`，2026-11-29T22:07:50Z，`release(v4.0.7): 搜索同名优先 + 阅读页换源按钮`，合并 4.0.6 的阅读页改进）。**本版仅同步服务端版本，无客户端代码改动。**
+同步 FnReader `v4.0.8`（main `92ef5898`，2026-11-29T22:24:04Z，`release(v4.0.8): 客户端 md 上传替代 nb；同名去重/覆盖`）。本版跟进「传书改传整本 Markdown」的规范变化，并修正传书完成提示对服务端真实状态的误报。
 
 ## 本版内容
 
-- 上游 `v4.0.7` 合并 4.0.6：阅读页中间正文区动态 Markdown（头/尾保持静态）；目录为空或书源失效时保留阅读器外壳，显示「换源 / 重试 / 返回书架」
-- `/api/m/search` 只改了返回顺序：书名与搜索词同名优先、前缀其次、包含再次，稳定排序。**字段与结构不变**，客户端无需适配
-- 服务端其余改动都在 Web UI（`server.js` 搜索排序、`app.js`、`index.html`、`style.css`、`manifest`）
-- 保留上一版（4.0.5.2）的修复：传书扩展名改跟服务端 `GET /api/ebook/upload` 的 `formats`，`nb` / `md` 可直接上传，`.nb` 由服务端 4.0.5 转 Markdown
+- 服务端把 `.md` 升为一等传书格式：`POST /api/m/ebook/upload?name=<书名>.md` 裸 body 上传后扫描、按 `#/##` 分章入库
+- 同名重传：同 size 返回 `duplicate:true` 不重复建书；不同 size 覆盖旧条目与文件，不再产生「书名 (2).md」
+- `.nb` 仍兼容（服务端 `nb.js` 转 md），但 4.0.8 官方推荐客户端直接传整本 `.md`
+- 客户端：传书 `Content-Type` 按扩展名给 —— `.md` / `.markdown` 用 `text/markdown; charset=utf-8`，其余仍 `application/octet-stream`
+- 客户端：文件选择器补 `text/markdown`、`text/x-markdown`，`.md` 直接可选
+- 客户端：传书完成提示按真实状态分支 —— `duplicate` 显示「未重复上传」；`sha1` 为空 / `discovered` 时提示「已接收但未入库，改传 .md 更稳」，不再谎报「已入库可直接读」
+- 入口文案改为「md 最稳，nb 由服务端转换」
 
 ## 下载
 
-- `yuedu_pro_app_4.0.7.1-arm64.apk`（arm64-v8a）
-- `yuedu_pro_app_4.0.7.1-armv7.apk`（armeabi-v7a）
+- `yuedu_pro_app_4.0.8.1-arm64.apk`（arm64-v8a）
+- `yuedu_pro_app_4.0.8.1-armv7.apk`（armeabi-v7a）
 
 不确定选哪个：先装 arm64，闪退或提示「应用未安装」再换 armv7。
 
 ## 校验
 
-包名 `io.legado.pro`，版号 `4.0.7.1` / versionCode `4000701`，minSdk 24 / targetSdk 33，正式签名（v1+v2），无 debuggable。
+包名 `io.legado.pro`，版号 `4.0.8.1` / versionCode `4000801`，minSdk 24 / targetSdk 33，正式签名（v1+v2），无 debuggable。
 
 ## 说明
 
-- 搜索排序变化只影响结果顺序，不影响客户端解析
-- `.nb` 转 Markdown 仍需服务端 ≥4.0.5；`md` 上传需 ≥4.0.3
-- 本版无接口、字段、鉴权变化，已配对设备升级后配置不变
-
+- 传 `.md` 需服务端 ≥4.0.8 才有去重/覆盖；更低版本仍按老规则加 `(2)` 后缀
+- `APP同步接口.md` 未变，书架 / 书源 / 正文 / 缓存通道契约不受影响
+- 已配对设备升级后配置不变

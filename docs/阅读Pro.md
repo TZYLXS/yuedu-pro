@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4000701`（当前 4.0.7.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4000801`（当前 4.0.8.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -75,6 +75,14 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 应用内「检查更新」仍指向 Legado 官方仓库，换成本仓库的 Release 需要改 `AppUpdateService` 的地址。
 - 未做混淆/资源压缩（`minifyEnabled false`），体积偏大，后续可按需开启。
 
+## 4.0.8.1（versionCode 4000801）：跟进 4.0.8 传书改传整本 md
+
+- 上游 `v4.0.8`（main `92ef5898`，2026-11-29T22:24:04Z，`客户端 md 上传替代 nb；同名去重/覆盖`）；`docs/APP同步接口.md` 未变 50,870 B，`docs/电子书解析引擎接入.md` 新增「客户端直接上传 Markdown（替代 .nb，4.0.8+）」
+- 服务端：`.md` 裸 body 上传即一等格式（扫描后 `mdToChapters` 分章入库）；同名同 size 返回 `duplicate:true` 不重复建书，不同 size 覆盖旧条目；`.nb` 保留兼容
+- 客户端：`FnReaderRemote.postEbookFile` 按扩展名给 `Content-Type`（`.md/.markdown` → `text/markdown; charset=utf-8`，其余 `application/octet-stream`）
+- 客户端：`UPLOAD_MIMES` 补 `text/markdown`、`text/x-markdown`；传书入口文案改为「md 最稳，nb 由服务端转换」
+- 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
+- 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 ## 4.0.7.1（versionCode 4000701）：仅同步服务端 4.0.7
 
 - 上游 `v4.0.7`（main `c2daa33`，2026-11-29T22:07:50Z，`搜索同名优先 + 阅读页换源按钮`），合并 4.0.6 阅读页改进；`docs/APP同步接口.md` 未变 50,870 B，`/api/m/search` 仅调整返回顺序（同名/前缀优先、稳定排序）、字段不变

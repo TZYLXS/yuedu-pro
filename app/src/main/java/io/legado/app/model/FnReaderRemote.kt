@@ -392,7 +392,13 @@ object FnReaderRemote {
             conn.readTimeout = 120000
             conn.doOutput = true
             conn.setRequestProperty("X-Upload-Token", uploadToken)
-            conn.setRequestProperty("Content-Type", "application/octet-stream")
+            // 4.0.8 起服务端把 .md 当一等格式：按扩展名给对的 Content-Type，其余仍走二进制
+            val ext = fileName.substringAfterLast('.', "").lowercase()
+            conn.setRequestProperty(
+                "Content-Type",
+                if (ext == "md" || ext == "markdown") "text/markdown; charset=utf-8"
+                else "application/octet-stream"
+            )
             if (size > 0) {
                 conn.setFixedLengthStreamingMode(size)
             } else {

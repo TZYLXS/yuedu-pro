@@ -697,3 +697,13 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 客户端：无代码改动（本版仅同步版号）；4.0.5.2 的传书白名单修复包含在内
 - 版本：服务端 `4.0.7` → 客户端 `4.0.7.1` / `4000701`
 - 三包校验：`aapt2 badging` 应为 `versionCode=4000701` `versionName=4.0.7.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.7.1）**`
+## 36 客户端 4.0.8.1（2026-11-30）：跟进 4.0.8 传书改传整本 md
+
+- 服务端：`v4.0.8`（`2026-11-29T22:24:04Z`）→ main `92ef5898fbd90a91bc3d207e1eb49c94d04c6f1b`（`22:23:26Z`，`release(v4.0.8): 客户端 md 上传替代 nb；同名去重/覆盖`）
+- 文档：`docs/APP同步接口.md` 未变 50,870 B（`8CEC784F…2E11356B18819EB3`）；`docs/更新日志.md` 47,871 → 49,421 B 新增 4.0.8 段；`docs/电子书解析引擎接入.md` 新增「客户端直接上传 Markdown（替代 .nb，4.0.8+）」20 行
+- 契约变化：`POST /api/m/ebook/upload?name=<书名>.md` 裸 body 即一等格式，服务端扫描后 `mdToChapters` 按 `#/##` 分章；同名同 size 返回 `duplicate:true` 不重复建书，不同 size 覆盖旧条目，不再生成「书名 (2).md」；`.nb` 保留兼容（`nb.js` 转 md）；上限仍由 `uploadMaxMB` 控制
+- 客户端：`postEbookFile` 按扩展名给 `Content-Type`（`.md/.markdown` → `text/markdown; charset=utf-8`，其余 `application/octet-stream`）；`UPLOAD_MIMES` 增 `text/markdown`、`text/x-markdown`；入口文案改为「md 最稳，nb 由服务端转换」
+- 客户端：完成提示按真实状态分支 —— `duplicate` 显示「未重复上传」；`sha1` 为空且 `status=discovered` 提示「已接收但未入库，改传 .md 更稳」；`.nb` 只有 `sha1` 非空才提示已转 md
+- 实测：本机基于 `92ef5898` 起 4.0.8 隔离实例 —— `.md` 首传 200 / `format:md` / 入库 `chapters:3`；同 size 重传 `duplicate:true`；改内容同名覆盖为单条新 sha1；`.nb` 转换分支存在上游缺陷（判重命中自己刚写的文件 → 孤儿文件 + 假路径 + 不入库），客户端因此改为优先传 md
+- 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / `4000801`
+- 三包校验：`aapt2 badging` 应为 `versionCode=4000801` `versionName=4.0.8.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.8.1）**`

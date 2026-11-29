@@ -110,6 +110,8 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             "application/x-mobipocket-ebook",
             "application/vnd.amazon.ebook",
             "text/plain",
+            "text/markdown",
+            "text/x-markdown",
             "application/octet-stream",
             "*/*"
         )
@@ -259,7 +261,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         row("接入手册", "同步接口、APK 接入、手机接入 API", null) {
             showDocs()
         }
-        row("传书到飞牛", "把本机 pdf / mobi / azw3 / epub / txt 直接推上去", "不用挂 WebDAV") {
+        row("传书到飞牛", "把本机 md / pdf / mobi / azw3 / epub / txt 直接推上去", "md 最稳，nb 由服务端转换") {
             pickEbookFile.launch(UPLOAD_MIMES)
         }
     }
@@ -1265,24 +1267,36 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             }
             val status = r.optString("status")
             val sha = r.optString("sha1")
+            val dup = r.optBoolean("duplicate", false)
             buildString {
-                append("已传：").append(r.optString("name", name))
-                val bytes = r.optLong("size", size)
-                if (bytes > 0) {
-                    append("（")
-                        .append(String.format(Locale.US, "%.1f", bytes / 1024.0 / 1024.0))
-                        .append(" MB）")
-                }
-                append("\n")
-                if (status == "complete") {
-                    append("飞牛已入库并解析完成，网页书架里可以直接读")
+                if (dup) {
+                    append("未重复上传：").append(r.optString("name", name))
+                    append("\n服务端已有同名同大小文件，沿用它，网页书架里可以直接读")
                 } else {
-                    append("飞牛已入库（").append(status.ifEmpty { "queued" }).append("）")
-                    append("，本机「手机解析待命」开着就由手机解析，解析完网页书架就能读")
+                    append("已传：").append(r.optString("name", name))
+                    val bytes = r.optLong("size", size)
+                    if (bytes > 0) {
+                        append("（")
+                            .append(String.format(Locale.US, "%.1f", bytes / 1024.0 / 1024.0))
+                            .append(" MB）")
+                    }
+                    append("\n")
+                    when {
+                        status == "complete" -> append("飞牛已入库并解析完成，网页书架里可以直接读")
+                        sha.isEmpty() -> append("服务端已接收文件，但还没入库（")
+                            .append(status.ifEmpty { "discovered" })
+                            .append("）：稍等重扫一次，或改传 .md 版本更稳")
+                        else -> {
+                            append("飞牛已入库（").append(status.ifEmpty { "queued" }).append("）")
+                            append("，本机「手机解析待命」开着就由手机解析，解析完网页书架就能读")
+                        }
+                    }
                 }
-                if (name.endsWith(".nb", true) && r.optString("name").endsWith(".md", true)) {
-                    append("\n服务端 4.0.5 已把 .nb 转成 Markdown 入库（")
+                if (name.endsWith(".nb", true) && r.optString("name").endsWith(".md", true) && sha.isNotEmpty()) {
+                    append("\n服务端已把 .nb 转成 Markdown 入库（")
                         .append(r.optString("name")).append("），网页书架直接可读")
+                } else if (name.endsWith(".nb", true)) {
+                    append("\n4.0.8 起服务端推荐直接传 .md：.nb 只在没有 md 时兜底")
                 }
                 if (sha.isNotEmpty()) append("\nsha1 ").append(sha)
             }
