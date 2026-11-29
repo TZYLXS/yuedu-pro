@@ -543,13 +543,21 @@ object FnReaderRemote {
             bookChapter = chapter,
             needSave = false
         )
+        // 3.4.3 §17.8：正文除 paragraphs 外再回一份 markdown（段落之间空行拼接），
+        // 服务端阅读页按 markdown 渲染；paragraphs 保持原样，旧服务端忽略新字段不受影响。
         val paragraphs = JSONArray()
+        val markdown = StringBuilder()
         text.split("\n").forEach { line ->
             val trimmed = line.trim()
-            if (trimmed.isNotEmpty()) paragraphs.put(trimmed)
+            if (trimmed.isNotEmpty()) {
+                paragraphs.put(trimmed)
+                if (markdown.isNotEmpty()) markdown.append("\n\n")
+                markdown.append(trimmed)
+            }
         }
         return JSONObject().apply {
             put("paragraphs", paragraphs)
+            put("markdown", markdown.toString())
             put("title", chapter.title)
         }
     }

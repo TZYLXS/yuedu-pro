@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 3400202`（当前 3.4.2.2），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 3400301`（当前 3.4.3.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -75,6 +75,14 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 应用内「检查更新」仍指向 Legado 官方仓库，换成本仓库的 Release 需要改 `AppUpdateService` 的地址。
 - 未做混淆/资源压缩（`minifyEnabled false`），体积偏大，后续可按需开启。
 
+## 3.4.3.1（versionCode 3400301）：同步服务端 3.4.3，正文回传增补 markdown
+
+- 上游 FnReader `v3.4.3`（main `2c033cc`，published 2026-11-29T17:43:45Z）：阅读界面改 Markdown 排版，`/api/content` 在 `paragraphs` 之外新增 `markdown`
+- 协议新增 §17.8「章节正文的 Markdown 字段」：`paragraphs` 保持 `{k:'p',t}` / `{k:'img',t}` 不变；`markdown` 为同一章按 Markdown 拼接（段落之间空行，图片 `![原页](/api/…)`）；旧客户端忽略该字段不受影响
+- 客户端改动：`FnReaderRemote.content` 任务回传除 `paragraphs` 外新增 `markdown`（正文非空行按空行拼接），服务端「正文优先手机」时可直接落 Markdown；老服务端忽略新字段
+- 服务端同期：`/api/health` 已升 `3.4.3`；`bus-debug.apk` / `legado-web.fpk` 随 Release 重发（CI 仍内置 Node v22.12.0）
+- 版本：服务端 `3.4.3` → 客户端 `3.4.3.1` / versionCode `3400301`
+- 范围说明：Markdown 渲染由服务端阅读页与 Aa 开关负责，客户端只补回传字段，本机阅读排版不受影响；真机复测待设备 adb 恢复后再补
 ## 3.4.2.2（versionCode 3400202）：修「检查更新」永远提示已是最新
 
 - 现象：3.2.0.1 / 3.3.5.1 等旧版在 MuMu 上复现——`检查更新` 提示「已是最新版本」，而 GitHub 最新 Release 已是 `v3.4.2.1`

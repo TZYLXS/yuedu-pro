@@ -1,7 +1,7 @@
 # APP 回传接受规范
 
-> 服务端依据：FnReader `3.4.2`（`docs/APP同步接口.md` 第 4 / 8.3.2 / 9 / 11 / 13 / 14 / 15 / 16 / 17 章，含 §17.2.1、§17.2.2）
-> 客户端：阅读Pro `3.4.2.2`（`io.legado.pro`）、安卓4.0 版 `3.4.2.2`（`io.legado.api19`）
+> 服务端依据：FnReader `3.4.3`（`docs/APP同步接口.md` 第 4 / 8.3.2 / 9 / 11 / 13 / 14 / 15 / 16 / 17 章，含 §17.2.1、§17.2.2、§17.8）
+> 客户端：阅读Pro `3.4.3.1`（`io.legado.pro`）、安卓4.0 版 `3.4.3.1`（`io.legado.api19`）
 > 本文写的是**服务端接收侧**的规矩：APP 往飞牛回传什么、字段怎么填、什么会被拒、什么会被合并。
 
 ## 0 通用约定
@@ -632,3 +632,12 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 版本：服务端仍 `3.4.2`，客户端 `3.4.2.2` / `3400202`
 - 已知限制：≤3.4.2.1 的存量机器因老公式错误无法自更新到本版，需手动下载一次；本版起恢复
 - 三包校验：`aapt2 badging` 应为 `versionCode='3400202' versionName='3.4.2.2'`，无 `application-debuggable`；包内 `assets/updateLog.md` 首条 `**2026/11/27（3.4.2.2）**`
+
+## 29 客户端 3.4.3.1（2026-11-30）：正文回传增补 markdown
+
+- 服务端依据升至 FnReader `3.4.3`，`docs/APP同步接口.md` 新增 §17.8「章节正文的 Markdown 字段」
+- 协议：`GET /api/content`（含客户端章节接口）在 `paragraphs` 之外新增 `markdown`；`paragraphs` 仍是 `{k:'p',t}` / `{k:'img',t}` 数组，`markdown` 为同一章按 Markdown 拼接的文本（段落之间空行，图片 `![原页](/api/…)`）
+- 客户端回传：`content` 任务响应新增 `markdown`（正文非空行按空行拼接），`paragraphs` 与 `title` 保持不变
+- 兼容：老服务端忽略 `markdown`；老客户端不传 `markdown` 时服务端仍按 `paragraphs` 渲染，双向兼容
+- 版本：服务端 `3.4.3` → 客户端 `3.4.3.1` / `3400301`
+- 三包校验：`aapt2 badging` 应为 `versionCode=3400301` `versionName=3.4.3.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 2026/11/30（3.4.3.1）

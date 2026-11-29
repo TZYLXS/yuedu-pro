@@ -1,32 +1,18 @@
-# 阅读Pro 3.4.2.2
+# 阅读Pro 3.4.3.1
 
-修复应用内「检查更新」永久提示「已是最新版本」。两仓共用版号 `3.4.2.2` / versionCode `3400202`，服务端仍为 FnReader `3.4.2`（接口契约未变）。
+同步 FnReader `3.4.3`：正文接口新增 Markdown 字段，客户端 `content` 任务同步回传 `markdown`。两仓共用版号 `3.4.3.1` / versionCode `3400301`。
 
-## 问题现象
-- 3.2.0.1、3.3.5.1 等版本点「检查更新」，Toast 恒为「已是最新版本」，而 GitHub 最新 Release 已是 `v3.4.2.1`
-- MuMu 装 3.2.0.1 原包实测复现；`pm clear` 清空数据后仍复现，排除 HTTP 缓存因素
+## 上游变化
+- FnReader `v3.4.3`（main `2c033cc`，2026-11-29T17:43:45Z）：阅读界面改 Markdown 排版（标题、引用、列表、代码块、强调、链接、分隔线，Aa 可一键关闭）
+- `docs/APP同步接口.md` 新增 §17.8「章节正文的 Markdown 字段」：`GET /api/content` 在 `paragraphs` 之外新增 `markdown`
 
-## 根因
-`AppUpdateGitHub.versionCodeOf(tag)` 把 tag 的次版本按 `*10000` 计算，而 `app/build.gradle` 的 versionCode 次版本按 `*100000`：
-
-| tag | 解析出的 code | 真实 versionCode |
-| --- | --- | --- |
-| v3.4.2.1 | 3 040 201 | 3 400 201 |
-| v3.2.0.1 | 3 020 001 | 3 200 001 |
-| v3.0.10.1 | 3 031 001 | 3 001 001 |
-
-解析值恒小于当前 versionCode，任何新版本都被判成「更旧」，于是永远提示已是最新。
-
-## 修复
-- 解析公式统一为 `大版本*1000000 + 次版本*100000 + 修订*100 + 构建`（三段 tag 按修订位补齐），与 `build.gradle` 完全同口径
-- Pro 与 A4 同步修改；A4 自有差异（`/app/legado-web`、`rawServer` 判 `/app/`、`serverBase` path 分支、`negativeButton` 文案）未动
-- 验证：用同版本 json-path 2.8.0 复算，`versionCodeOf("v3.4.2.1") = 3400201`、`3.0.10.1 = 3001001`，与历史 versionCode 全部对得上
-
-## 注意
-已装 3.4.2.1 及更早版本的机器，因旧代码公式错误无法通过应用内更新升到本版，需手动下载一次安装包；从本版起自更新恢复正常。
+## 客户端改动
+- `FnReaderRemote.content` 回传新增 `markdown`：正文非空行按空行拼接；`paragraphs` 与 `title` 保持原样
+- 老服务端忽略 `markdown`；老客户端不传 `markdown` 时服务端回退 `paragraphs`，双向兼容
+- 未改阅读排版逻辑，Markdown 渲染由服务端阅读页承担，本机阅读体验不变
 
 ## 产物
-- `yuedu_pro_app_3.4.2.2-arm64.apk`（arm64-v8a）
-- `yuedu_pro_app_3.4.2.2-armv7.apk`（armeabi-v7a）
+- `yuedu_pro_app_3.4.3.1-arm64.apk`（arm64-v8a）
+- `yuedu_pro_app_3.4.3.1-armv7.apk`（armeabi-v7a）
 
-包名 `io.legado.pro`，minSdk 24 / targetSdk 33，正式签名（v2），无 debuggable。
+包名 `io.legado.pro`，minSdk 24 / targetSdk 33，正式签名（v1+v2），无 debuggable。
