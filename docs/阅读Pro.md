@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 3400501`（当前 3.4.5.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 3400801`（当前 3.4.8.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -74,6 +74,14 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - **真机运行验证**：测试机 adb 掉线，未实测启动、搜索、阅读。接上 USB 后跑 `scripts/verify_device.bat`。
 - 应用内「检查更新」仍指向 Legado 官方仓库，换成本仓库的 Release 需要改 `AppUpdateService` 的地址。
 - 未做混淆/资源压缩（`minifyEnabled false`），体积偏大，后续可按需开启。
+
+## 3.4.8.1（versionCode 3400801）：同步服务端 3.4.8，仅升版无客户端改动
+
+- 上游 `v3.4.8`（main `0f5869b`，2026-11-29T19:28:06Z）：软总线设备 24 小时无心跳自动剔除，新增 `POST /api/bus/device` 手动移除；TRE 自动发现把已连上的软总线设备按 `windows/tre@ip:port` 作为候选，不再扫网段
+- 同期并入 `v3.4.7`（`478bd10`）：修电子书扫描误清理——扫描根目录本身位于 `downloads/ebook` 时不再把根目录条目当误收录清掉，避免已 complete 的书每轮被删→重登记→重复下发 TRE 解析
+- 同期并入 `v3.4.6`（`f691550`）：设置页改 Chrome 风格左导航 + 卡片布局；TRE 解析端改为自动发现（局域网扫 8790 + 历史发现 + 手动优先），新增 `/api/tre/discover`
+- 契约核查：`docs/APP同步接口.md` 48,212 B 与上版逐字节一致，`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 亦未变；`/api/bus/device`、`/api/tre/discover` 为服务端内部/Web 端接口，客户端不调用
+- 版本：服务端 `3.4.8` → 客户端 `3.4.8.1` / versionCode `3400801`
 
 ## 3.4.5.1（versionCode 3400501）：同步服务端 3.4.5，仅升版无客户端改动
 
