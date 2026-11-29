@@ -33,6 +33,7 @@ import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.model.FnReaderRemote
 import io.legado.app.service.FnReaderBridgeService
+import io.legado.app.ui.qrcode.QrCodeResult
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.browser.WebViewActivity
 import io.legado.app.utils.GSON
@@ -163,6 +164,10 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             }
         }
 
+    /** 扫网页端「设置 → 手机接入」二维码：4.0.1 起只带一次性配对码，扫完走 /api/connect/pair */
+    private val scanConnect = registerForActivityResult(QrCodeResult()) { text ->
+        if (!text.isNullOrBlank()) applyConnectPayload(text)
+    }
     override fun onStart() {
         super.onStart()
         dialog?.window?.setLayout(
@@ -199,6 +204,9 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
 
         section("连接")
         tvServerValue = row("服务器地址", serverSummary(), "点击修改") { editServerDialog() }
+        row("扫码接入", "扫网页端二维码，自动填地址并换取令牌", "4.0.1+：二维码只带一次性配对码") {
+            scanConnect.launch(null)
+        }
         tvTokenValue = row("访问令牌", tokenSummary(), "点击修改") { editTokenDialog() }
         row("测试连接", onlineSummary(), "读取书架、进度与书源概况") {
             runAction("测试连接") { syncFromServer(silent = false) }
@@ -445,6 +453,85 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         }
     }
 
+    // ---------------- 扫码接入 ----------------
+
+    /**
+     * 处理扫码结果。4.0.1 起网页二维码只带一次性 pairToken（10 分钟、单次），
+     * 必须 POST /api/connect/pair 换回 apiToken；4.0.0 及更早的二维码仍带 token，直接写入。
+     * 过渡期两种都接住，避免「老网页 + 新 App」对不上。
+     */
+    private fun applyConnectPayload(text: String) {
+        val payload = runCatching { JSONObject(text.trim()) }.getOrNull()
+        if (payload == null) {
+            val plain = text.trim()
+            if (plain.startsWith("http://", true) || plain.startsWith("https://", true)) {
+                putPrefString(KEY_SERVER, plain)
+                resolvedBase = null
+                refreshValueRows()
+                refreshHeaderStatus()
+                toastOnUi("已填入服务器地址，访问令牌还要另填")
+                loadRemoteConfig(silent = true)
+            } else {
+                toastOnUi("这不是 FnReader 的接入二维码")
+            }
+            return
+        }
+        val type = payload.optString("type")
+        if (type.isNotEmpty() && type != "fnreader-connect") {
+            toastOnUi("二维码类型不支持：$type")
+            return
+        }
+        val base = FnReaderRemote.normalizeBase(
+            payload.optString("base").ifEmpty { payload.optString("url") }
+        )
+        if (base.isEmpty()) {
+            toastOnUi("二维码里没有服务器地址")
+            return
+        }
+        val pairToken = payload.optString("pairToken")
+        val legacyToken = payload.optString("token")
+        val expiresAt = payload.optLong("expiresAt", 0L)
+        if (expiresAt > 0 && System.currentTimeMillis() > expiresAt) {
+            toastOnUi("二维码已过期（10 分钟有效），网页端刷新后重扫")
+            return
+        }
+        when {
+            pairToken.isNotEmpty() -> pairWithToken(base, pairToken)
+            legacyToken.isNotEmpty() -> {
+                saveConnect(base, legacyToken)
+                toastOnUi("已填入地址与令牌（4.0.0 版二维码）")
+            }
+            else -> toastOnUi("二维码里既没有配对码也没有令牌")
+        }
+    }
+
+    /** 一次性配对码换令牌；失败原因按 §17.9 区分过期 / 复用 / 限流 / 服务端版本过低 */
+    private fun pairWithToken(base: String, pairToken: String) {
+        if (!startAction("扫码配对", "正在与 $base 配对…")) return
+        setStatus("配对中：$base")
+        execute { FnReaderRemote.pair(base, pairToken, android.os.Build.MODEL.orEmpty()) }
+            .onSuccess { info ->
+                saveConnect(info.base, info.token)
+                val where = info.name.ifEmpty { info.base }
+                setStatus("配对成功，已接入 $where")
+                toastOnUi("配对成功，已接入 $where")
+            }
+            .onError {
+                val msg = FnReaderRemote.describeError(it)
+                setStatus("配对失败：$msg")
+                toastOnUi("配对失败：$msg")
+            }
+    }
+
+    /** 写入地址与令牌：清掉探测缓存，再读一次服务端设置，界面即时更新 */
+    private fun saveConnect(base: String, apiToken: String) {
+        putPrefString(KEY_SERVER, base)
+        putPrefString(KEY_TOKEN, apiToken)
+        resolvedBase = null
+        refreshValueRows()
+        refreshHeaderStatus()
+        loadRemoteConfig(silent = true)
+    }
     // ---------------- 进度框 ----------------
 
     private fun startAction(title: String, initial: String = "正在处理…"): Boolean {

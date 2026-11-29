@@ -202,7 +202,7 @@ object FnReaderRemote {
             conn.requestMethod = "GET"
             conn.connectTimeout = 10000
             conn.readTimeout = 90000
-            conn.setRequestProperty("X-Api-Token", token)
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             val start = if (dest.exists()) dest.length() else 0L
             if (start > 0) conn.setRequestProperty("Range", "bytes=$start-")
             val code = conn.responseCode
@@ -242,7 +242,7 @@ object FnReaderRemote {
             conn.connectTimeout = 10000
             conn.readTimeout = 60000
             conn.doOutput = true
-            conn.setRequestProperty("X-Api-Token", token)
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             val bytes = json.toByteArray(Charsets.UTF_8)
             conn.setFixedLengthStreamingMode(bytes.size)
@@ -276,7 +276,7 @@ object FnReaderRemote {
             conn.connectTimeout = 10000
             conn.readTimeout = 30000
             conn.doOutput = true
-            conn.setRequestProperty("X-Api-Token", token)
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             val bytes = json.toByteArray(Charsets.UTF_8)
             conn.setFixedLengthStreamingMode(bytes.size)
@@ -787,6 +787,48 @@ object FnReaderRemote {
     /** 把 HTTP 状态码翻成人话，供自动同步的失败提示复用 */
     fun explainCode(code: Int, body: String): String = explain(code, body)
 
+    /** 扫码配对结果：一次性 pairToken 换回的 apiToken 与规范化后的地址 */
+    data class PairInfo(val base: String, val token: String, val name: String)
+
+    /**
+     * POST /api/connect/pair（文档 §17.9，4.0.1 起）：一次性配对码换令牌。
+     * 配对码 10 分钟过期、单次使用，失败按 IP 限流（10 次 / 10 分钟）。
+     * 4.0.0 的二维码里带的还是 apiToken，走不到这里，由界面直接写入。
+     */
+    suspend fun pair(base: String, pairToken: String, deviceName: String = ""): PairInfo =
+        withContext(Dispatchers.IO) {
+            val root = normalizeBase(base)
+            if (root.isEmpty()) throw RemoteException("二维码里没有服务器地址")
+            val body = JSONObject().apply {
+                put("pairToken", pairToken)
+                if (deviceName.isNotEmpty()) put("name", deviceName)
+            }.toString()
+            val (code, text) = request("POST", "$root/api/connect/pair", "", body, 15000)
+            val obj = runCatching { JSONObject(text) }.getOrNull()
+            val token = obj?.optString("token").orEmpty()
+            if (code in 200..299 && obj != null && obj.optBoolean("ok", true) && token.isNotEmpty()) {
+                return@withContext PairInfo(
+                    base = normalizeBase(obj.optString("base").ifEmpty { root }),
+                    token = token,
+                    name = obj.optString("name")
+                )
+            }
+            throw RemoteException(pairError(code, text))
+        }
+
+    /** 配对失败的原因：403 = 过期/已用，429 = 同一 IP 试太多次，404 = 服务端还没升级 */
+    private fun pairError(code: Int, body: String): String {
+        val lower = body.lowercase()
+        return when {
+            code == 403 || lower.contains("expired") || lower.contains("used") ->
+                "配对码已过期或已被使用（二维码 10 分钟内有效且只能换一次，刷新网页端二维码再扫）"
+            code == 429 ->
+                "尝试太频繁被限流（同一 IP 10 分钟最多 10 次），过一会儿再扫"
+            code == 404 -> "服务端没有 /api/connect/pair（版本低于 4.0.1），请先把飞牛端升级"
+            body.isBlank() -> "配对失败（HTTP $code）"
+            else -> "配对失败（HTTP $code）${body.take(80)}"
+        }
+    }
     private fun request(
         method: String,
         url: String,
@@ -800,7 +842,7 @@ object FnReaderRemote {
             conn.requestMethod = method
             conn.connectTimeout = 8000
             conn.readTimeout = readTimeoutMs
-            conn.setRequestProperty("X-Api-Token", token)
+            if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             conn.setRequestProperty("Accept", "application/json")
             if (jsonBody != null) {
                 conn.doOutput = true
