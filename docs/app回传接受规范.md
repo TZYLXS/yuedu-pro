@@ -1,7 +1,7 @@
 # APP 回传接受规范
 
 > 服务端依据：FnReader `4.0.5`（`docs/APP同步接口.md` 第 4 / 8.3.2 / 9 / 11 / 13 / 14 / 15 / 16 / 17 / 18 章，含 §17.2.1、§17.2.2、§17.8、§17.9、§18）
-> 客户端：阅读Pro `4.0.5.1`（`io.legado.pro`）、安卓4.0 版 `4.0.5.1`（`io.legado.api19`）
+> 客户端：阅读Pro `4.0.5.2`（`io.legado.pro`）、安卓4.0 版 `4.0.5.2`（`io.legado.api19`）
 > 本文写的是**服务端接收侧**的规矩：APP 往飞牛回传什么、字段怎么填、什么会被拒、什么会被合并。
 
 ## 0 通用约定
@@ -679,3 +679,12 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 服务端 4.0.4：`/api/m/ebook/part` 接受 TRE 令牌，TRE 配置归入「引擎与解析」并支持有效期天；4.0.5：上传/扫描 `.nb` 由服务端转 `.md`（支持 FnParse FNBK1 容器）
 - 版本：服务端 `4.0.5` → 客户端 `4.0.5.1` / `4000501`
 - 三包校验：`aapt2 badging` 应为 `versionCode=4000501` `versionName=4.0.5.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.5.1）**`
+
+## 34 客户端 4.0.5.2（2026-11-30）：传书格式改跟服务端 formats
+
+- 服务端未变：FnReader `4.0.5`（main `b584ce3`，published 2026-11-29T21:46:09Z），`docs/APP同步接口.md` 50,870 B（`8CEC784F…2E11356B18819EB3`）
+- 客户端缺陷：`FnReaderRemote.UPLOAD_EXTS` 写死 7 种扩展名，`GET /api/ebook/upload` 的 `formats` 从未读取；服务端 `4.0.3` 起收 `md`、`4.0.5` 起收 `nb`（转 md），客户端却在上传前就拦掉，4.0.5.1 的 `.nb→md` 回显分支不可达
+- 改法：`allowedUploadExts(info)` 优先解析服务端 `formats`（去 `.`、小写），为空回落 `LOCAL_UPLOAD_EXTS`；拒绝提示按实际清单拼接
+- 回传影响：无。`/api/m/*` 路径、字段、鉴权口径均未变，只是客户端不再限制服务端已支持的格式
+- 版本：服务端 `4.0.5`（未变）→ 客户端 `4.0.5.2` / `4000502`
+- 三包校验：`aapt2 badging` 应为 `versionCode=4000502` `versionName=4.0.5.2`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.5.2）**`

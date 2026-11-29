@@ -293,8 +293,26 @@ object FnReaderRemote {
 
     // ---------------- 传书（本机电子书推给飞牛，2.4.0 起） ----------------
 
-    /** 传书支持的扩展名（与服务端 UPLOAD_FORMATS 一致，prc/azw 按 mobi 处理） */
-    private val UPLOAD_EXTS = setOf("pdf", "mobi", "prc", "azw", "azw3", "epub", "txt")
+    /** 本地兜底清单：服务端没返回 formats 时才用（prc/azw 按 mobi 处理） */
+    private val LOCAL_UPLOAD_EXTS = setOf("pdf", "mobi", "prc", "azw", "azw3", "epub", "txt")
+
+    /**
+     * 传书允许的扩展名：以服务端 `GET /api/ebook/upload` 返回的 `formats` 为准
+     * （4.0.3 起带 `md`，4.0.5 起带 `nb`，由服务端转 md），没返回或为空时回落到本地清单。
+     * 服务端加格式客户端自动跟上，不用两边各改一次。
+     */
+    private fun allowedUploadExts(info: JSONObject): Set<String> {
+        val arr = info.optJSONArray("formats")
+        if (arr != null && arr.length() > 0) {
+            val out = LinkedHashSet<String>()
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i).trim().removePrefix(".").lowercase()
+                if (s.isNotEmpty()) out.add(s)
+            }
+            if (out.isNotEmpty()) return out
+        }
+        return LOCAL_UPLOAD_EXTS
+    }
 
     /**
      * 传书配置：`GET /api/ebook/upload`（走 X-Api-Token）→ `{enabled, token, dir, maxMB, formats, endpoint}`
@@ -328,8 +346,9 @@ object FnReaderRemote {
             throw RemoteException("服务端已关闭客户端传书（设置 → 手机接入 → 传书）")
         }
         val ext = fileName.substringAfterLast('.', "").lowercase()
-        if (ext !in UPLOAD_EXTS) {
-            throw RemoteException("只支持 pdf / mobi / azw3 / epub / txt，这个文件是 .$ext")
+        val allowed = allowedUploadExts(info)
+        if (ext !in allowed) {
+            throw RemoteException("服务端只接收 " + allowed.joinToString(" / ") + "，这个文件是 .$ext")
         }
         val maxMB = info.optInt("maxMB", 1024)
         if (maxMB > 0 && size > maxMB.toLong() * 1024 * 1024) {
