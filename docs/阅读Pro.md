@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 3400301`（当前 3.4.3.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 3400501`（当前 3.4.5.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -75,6 +75,13 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 应用内「检查更新」仍指向 Legado 官方仓库，换成本仓库的 Release 需要改 `AppUpdateService` 的地址。
 - 未做混淆/资源压缩（`minifyEnabled false`），体积偏大，后续可按需开启。
 
+## 3.4.5.1（versionCode 3400501）：同步服务端 3.4.5，仅升版无客户端改动
+
+- 上游 FnReader `v3.4.5`（main `405a553`，published 2026-11-29T18:49:13Z）：TRE 远端解析接入——服务端新增 treClientUrl/serviceBase/令牌/超时回落与测试按钮；扫描时下发解析、按 md 分片接收、无 toc 自动推导、按目录标题归章落库、卡死自动回落本机
+- 同期并入 `v3.4.4`（`257928d`）：Markdown 阅读完善（本地 TXT 按 Markdown 标题分章、段落智能拼接、本地电子书返回 markdown、目录标题清理 `#`）
+- 契约核查：`docs/APP同步接口.md` 48,212 B 与 3.4.3 版逐字节一致（`4EBC5F9B…A3D805AF`），`/api/m/*` 未变，本版无客户端代码改动
+- 版本：服务端 `3.4.5` → 客户端 `3.4.5.1` / versionCode `3400501`
+- 三包：Pro arm64 / armv7 各一，签名 `CN=FnReader YueDu`，minSdk 24 / targetSdk 33
 ## 3.4.3.1（versionCode 3400301）：同步服务端 3.4.3，正文回传增补 markdown
 
 - 上游 FnReader `v3.4.3`（main `2c033cc`，published 2026-11-29T17:43:45Z）：阅读界面改 Markdown 排版，`/api/content` 在 `paragraphs` 之外新增 `markdown`

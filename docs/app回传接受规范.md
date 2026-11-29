@@ -1,7 +1,7 @@
 # APP 回传接受规范
 
-> 服务端依据：FnReader `3.4.3`（`docs/APP同步接口.md` 第 4 / 8.3.2 / 9 / 11 / 13 / 14 / 15 / 16 / 17 章，含 §17.2.1、§17.2.2、§17.8）
-> 客户端：阅读Pro `3.4.3.1`（`io.legado.pro`）、安卓4.0 版 `3.4.3.1`（`io.legado.api19`）
+> 服务端依据：FnReader `3.4.5`（`docs/APP同步接口.md` 第 4 / 8.3.2 / 9 / 11 / 13 / 14 / 15 / 16 / 17 章，含 §17.2.1、§17.2.2、§17.8）
+> 客户端：阅读Pro `3.4.5.1`（`io.legado.pro`）、安卓4.0 版 `3.4.5.1`（`io.legado.api19`）
 > 本文写的是**服务端接收侧**的规矩：APP 往飞牛回传什么、字段怎么填、什么会被拒、什么会被合并。
 
 ## 0 通用约定
@@ -641,3 +641,11 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 兼容：老服务端忽略 `markdown`；老客户端不传 `markdown` 时服务端仍按 `paragraphs` 渲染，双向兼容
 - 版本：服务端 `3.4.3` → 客户端 `3.4.3.1` / `3400301`
 - 三包校验：`aapt2 badging` 应为 `versionCode=3400301` `versionName=3.4.3.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 2026/11/30（3.4.3.1）
+## 30 客户端 3.4.5.1（2026-11-30）：仅同步服务端 3.4.5，无契约变更
+
+- 服务端依据升至 FnReader `3.4.5`（main `405a553`，published 2026-11-29T18:49:13Z）；`docs/APP同步接口.md` 与 3.4.3 版逐字节一致（48,212 B / `4EBC5F9BC01A700049DF9BE1C2B8E0E81CC0BB8AE720EAD2E6BDFB06A3D805AF`），`/api/m/*` 契约未变
+- 服务端新增 TRE 远端解析（treClientUrl / serviceBase / 令牌 / 超时回落、md 分片接收、无 toc 自动推导、按目录归章、卡死回落），属服务端内部实现，客户端上报与回传字段不变
+- 同期并入 `v3.4.4`（`257928d`）：Markdown 阅读完善，同为服务端侧
+- 客户端：阅读Pro `3.4.5.1`、安卓4.0 版 `3.4.5.1`，本版无代码改动
+- 版本：服务端 `3.4.5` → 客户端 `3.4.5.1` / `3400501`
+- 三包校验：`aapt2 badging` 应为 `versionCode=3400501` `versionName=3.4.5.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（3.4.5.1）**`
