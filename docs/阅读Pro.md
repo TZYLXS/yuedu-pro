@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4000801`（当前 4.0.8.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4001001`（当前 4.0.10.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -83,6 +83,18 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：`UPLOAD_MIMES` 补 `text/markdown`、`text/x-markdown`；传书入口文案改为「md 最稳，nb 由服务端转换」
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
+
+## 4.0.10.1（versionCode 4001001）：`.nb` 改由客户端本地转 Markdown
+
+- 上游 `v4.0.10`（main `2a38f00`，2026-11-29T23:13:20Z，`部分 md 不覆盖完整版本`）；`v4.0.9`（`a513420e`，`代理 md 上传按 TOC 绑定`）在其前
+- 上游两版的代理上传新逻辑（`tocHash` / `complete` 参数、`bind` 字段、`complete=0` 时 `skipped/complete-exists`）只作用于带 `complete` 的代理上传路径，本客户端不传该参数，`/api/m/ebook/upload` 契约对客户端零变化
+- 本版实际改动：新增 `app/src/main/java/io/legado/app/model/FnReaderNb.kt`，`object FnReaderNb.toMarkdown()` 按上游 `nb.js` 同构解析——8 字节 magic `FNBK1\0\0\0` + int32LE version + int32LE gzip 标志 + 40 字节 bookId + payload（gzip / 未压缩 JSON），拼成 `# 书名` / `> 来源` / `> 地址` / 逐章 `## 标题`
+- `FnReaderConfigDialog.startUploadEbook` 判定 `.nb` 后先本机转 md，再以 `<书名>.md` 走原 `FnReaderRemote.uploadEbook`；上传大小取 md 字节数，顺带避开媒体库元数据长度不符的老问题
+- 完成提示按路径分流：`.nb` →「已转 Markdown 上传」+「N 章 / M 字」；其余 →「已传」；删掉旧的两条「服务端已把 .nb 转成 Markdown」文案
+- 入口行文案：「把本机 md / nb / pdf / mobi / azw3 / epub / txt 直接推上去」「nb 由客户端转 md 再传，不用服务端兜底」
+- 验证：gzip（392 B）与未压缩（552 B）两份同内容样本，MuMu 真机上传后服务端入库 `chapters=4`、`status=complete`，md 与服务端 `nb.js` 基准逐字节一致（357 B / SHA256 `BF9C1B2F7423FB87…`）
+- 版本：服务端 `4.0.10` → 客户端 `4.0.10.1` / versionCode `4001001`
+
 ## 4.0.7.1（versionCode 4000701）：仅同步服务端 4.0.7
 
 - 上游 `v4.0.7`（main `c2daa33`，2026-11-29T22:07:50Z，`搜索同名优先 + 阅读页换源按钮`），合并 4.0.6 阅读页改进；`docs/APP同步接口.md` 未变 50,870 B，`/api/m/search` 仅调整返回顺序（同名/前缀优先、稳定排序）、字段不变

@@ -31,6 +31,7 @@ import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.FnReaderAutoSync
+import io.legado.app.model.FnReaderNb
 import io.legado.app.model.FnReaderRemote
 import io.legado.app.service.FnReaderBridgeService
 import io.legado.app.ui.qrcode.QrCodeResult
@@ -56,6 +57,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.ByteArrayInputStream
 import java.util.zip.GZIPInputStream
+import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URI
@@ -261,7 +263,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         row("接入手册", "同步接口、APK 接入、手机接入 API", null) {
             showDocs()
         }
-        row("传书到飞牛", "把本机 md / pdf / mobi / azw3 / epub / txt 直接推上去", "md 最稳，nb 由服务端转换") {
+        row("传书到飞牛", "把本机 md / nb / pdf / mobi / azw3 / epub / txt 直接推上去", "nb 由客户端转 md 再传，不用服务端兜底") {
             pickEbookFile.launch(UPLOAD_MIMES)
         }
     }
@@ -1259,44 +1261,68 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         val ctx = requireContext()
         val name = ebookName(uri)
         val size = ebookSize(uri)
-        setStatus("传书中…$name")
+        val isNb = name.endsWith(".nb", true)
+        setStatus(if (isNb) "本机把 .nb 转 Markdown…$name" else "传书中…$name")
         execute {
-            val r = FnReaderRemote.uploadEbook(base, tk, name, size) {
-                ctx.contentResolver.openInputStream(uri)
-                    ?: throw FnReaderRemote.RemoteException("读不到这个文件：$name")
+            // .nb 不再交给服务端转（服务端 nb 分支有已知缺陷，会产出孤儿文件且不入库），
+            // 客户端自己按 FNBK1 容器解析成 md，再按 .md 上传，长度用实际字节数
+            var nbChapters = 0
+            var nbChars = 0
+            val uploadName: String
+            val uploadSize: Long
+            val open: () -> InputStream
+            if (isNb) {
+                val md = FnReaderNb.toMarkdown {
+                    ctx.contentResolver.openInputStream(uri)
+                        ?: throw FnReaderRemote.RemoteException("读不到这个文件：$name")
+                }
+                nbChapters = md.chapters
+                nbChars = md.chars
+                val mdBytes = md.bytes
+                val bookName = md.name.ifEmpty { name.substringBeforeLast('.') }.ifEmpty { name }
+                uploadName = "$bookName.md"
+                uploadSize = mdBytes.size.toLong()
+                open = { ByteArrayInputStream(mdBytes) }
+            } else {
+                uploadName = name
+                uploadSize = size
+                open = {
+                    ctx.contentResolver.openInputStream(uri)
+                        ?: throw FnReaderRemote.RemoteException("读不到这个文件：$name")
+                }
             }
+            val r = FnReaderRemote.uploadEbook(base, tk, uploadName, uploadSize, open)
             val status = r.optString("status")
             val sha = r.optString("sha1")
             val dup = r.optBoolean("duplicate", false)
             buildString {
                 if (dup) {
-                    append("未重复上传：").append(r.optString("name", name))
+                    append("未重复上传：").append(r.optString("name", uploadName))
                     append("\n服务端已有同名同大小文件，沿用它，网页书架里可以直接读")
                 } else {
-                    append("已传：").append(r.optString("name", name))
-                    val bytes = r.optLong("size", size)
+                    append(if (isNb) "已转 Markdown 上传：" else "已传：")
+                        .append(r.optString("name", uploadName))
+                    val bytes = r.optLong("size", uploadSize)
                     if (bytes > 0) {
                         append("（")
                             .append(String.format(Locale.US, "%.1f", bytes / 1024.0 / 1024.0))
                             .append(" MB）")
+                    }
+                    if (isNb) {
+                        append("\n.nb 已由客户端解析成 md（")
+                            .append(nbChapters).append(" 章 / ").append(nbChars).append(" 字）")
                     }
                     append("\n")
                     when {
                         status == "complete" -> append("飞牛已入库并解析完成，网页书架里可以直接读")
                         sha.isEmpty() -> append("服务端已接收文件，但还没入库（")
                             .append(status.ifEmpty { "discovered" })
-                            .append("）：稍等重扫一次，或改传 .md 版本更稳")
+                            .append("）：稍等重扫一次")
                         else -> {
                             append("飞牛已入库（").append(status.ifEmpty { "queued" }).append("）")
                             append("，本机「手机解析待命」开着就由手机解析，解析完网页书架就能读")
                         }
                     }
-                }
-                if (name.endsWith(".nb", true) && r.optString("name").endsWith(".md", true) && sha.isNotEmpty()) {
-                    append("\n服务端已把 .nb 转成 Markdown 入库（")
-                        .append(r.optString("name")).append("），网页书架直接可读")
-                } else if (name.endsWith(".nb", true)) {
-                    append("\n4.0.8 起服务端推荐直接传 .md：.nb 只在没有 md 时兜底")
                 }
                 if (sha.isNotEmpty()) append("\nsha1 ").append(sha)
             }

@@ -707,3 +707,15 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 实测：本机基于 `92ef5898` 起 4.0.8 隔离实例 —— `.md` 首传 200 / `format:md` / 入库 `chapters:3`；同 size 重传 `duplicate:true`；改内容同名覆盖为单条新 sha1；`.nb` 转换分支存在上游缺陷（判重命中自己刚写的文件 → 孤儿文件 + 假路径 + 不入库），客户端因此改为优先传 md
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / `4000801`
 - 三包校验：`aapt2 badging` 应为 `versionCode=4000801` `versionName=4.0.8.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.8.1）**`
+
+## 37 客户端 4.0.10.1（2026-11-30）：`.nb` 改由客户端本地转 Markdown
+
+- 服务端：`v4.0.10`（main `2a38f005`，2026-11-29T23:13:20Z，`release(v4.0.10): 部分 md 不覆盖完整版本`）；前一版 `v4.0.9`（`a513420e`，23:01:27Z，`代理 md 上传按 TOC 绑定`）
+- 上游变化仅限代理上传路径：新增 `bookUrl/sourceUrl/tocHash/taskId/complete` 查询参数与 `bind` 响应字段；`complete=0` 且已有完整版本时返回 `{ok:true,skipped:true,reason:'complete-exists'}` 并删除新条目；`docs/APP同步接口.md` 新增 §19
+- 对客户端影响：本端 `POST /api/m/ebook/upload` 不带 `complete` 参数，该判定分支不触发，契约零变化；本版不改代理上传逻辑
+- 客户端新增 `app/src/main/java/io/legado/app/model/FnReaderNb.kt`（两仓逐字节一致，4934 B）：`toMarkdown { InputStream -> }` 按上游 `nb.js` 同构解析 8 字节 magic `FNBK1\0\0\0` + int32LE version + int32LE gzip 标志 + 40 字节 bookId + payload（gzip / 未压缩 JSON 双支持），拼成 `# 书名` / `> 来源` / `> 地址` / 逐章 `## 标题`
+- 客户端 `FnReaderConfigDialog.startUploadEbook`：判定 `.nb` 后先本机转 md，再以 `<书名>.md` 走原 `FnReaderRemote.uploadEbook`；上传长度取转换后 md 字节数（顺带避开媒体库元数据长度不符导致的 `expected N bytes but received M`）
+- 客户端完成提示分流：`.nb` 显示「已转 Markdown 上传」+「N 章 / M 字」；其余格式仍「已传」；旧文案「服务端已把 .nb 转成 Markdown 入库」「4.0.8 起服务端推荐直接传 .md」删除；入口行改「nb 由客户端转 md 再传，不用服务端兜底」
+- 实测：本机基于 `2a38f005` 起 4.0.10 隔离实例（端口 1129）—— gzip 样本 392 B 与未压缩样本 552 B 各传一次，客户端提示「4 章 / 47 字」，服务端 `扫描完成 发现=1 新增=1`、`本地解析完成 手机转码验证书 章=4`，第二次同内容样本命中 `duplicate` 复用旧条目；入库 md 357 B，与服务端 `nb.js` 基准 SHA256 前 16 位同为 `BF9C1B2F7423FB87`
+- 版本：服务端 `4.0.10` → 客户端 `4.0.10.1` / `4001001`
+- 三包校验：`aapt2 badging` 应为 `versionCode=4001001` `versionName=4.0.10.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.10.1）**`
