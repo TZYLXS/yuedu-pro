@@ -719,3 +719,13 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 实测：本机基于 `2a38f005` 起 4.0.10 隔离实例（端口 1129）—— gzip 样本 392 B 与未压缩样本 552 B 各传一次，客户端提示「4 章 / 47 字」，服务端 `扫描完成 发现=1 新增=1`、`本地解析完成 手机转码验证书 章=4`，第二次同内容样本命中 `duplicate` 复用旧条目；入库 md 357 B，与服务端 `nb.js` 基准 SHA256 前 16 位同为 `BF9C1B2F7423FB87`
 - 版本：服务端 `4.0.10` → 客户端 `4.0.10.1` / `4001001`
 - 三包校验：`aapt2 badging` 应为 `versionCode=4001001` `versionName=4.0.10.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.10.1）**`
+
+## 38 客户端 4.0.13.1（2026-11-30）：仅同步服务端 4.0.11–4.0.13，无客户端代码改动
+
+- 服务端：`v4.0.13`（`bb317e0d`，main，2026-11-30T01:07:58Z，`书架删除墓碑生效`）；其前 `v4.0.12`（`6acfbf05`，2026-11-29T23:57:32Z）与 `v4.0.11`（绑定收紧，未单独打 tag）
+- 文档：`docs/APP同步接口.md` 未变 50,153 B（`7D7D53CC4F64…`，§19 代理 md 目录绑定仍在）；`docs/更新日志.md` 49,392 B、`docs/更新日志.txt` 68,146 B 新增三版段；`docs/电子书解析引擎接入.md` 33,443 B，+2 行明确 `bookUrl` 存在时 `tocHash` 必填（缺失 400 `tocHash-required`、不一致 409 `toc-mismatch` 且不覆盖旧正文）
+- 服务端改动（`server.js` +89/−40）：代理 md 同名覆盖仅限该书已绑定 sha；`complete-exists` 不再返回已删 sha；`complete=0` 判定前移到任何覆盖/删除之前；删除电子书时回退 `shelf.localMd` 防悬空 404；`linkLocalEbooksToShelf` 自动加书与 pending 升级尊重删除墓碑（bookUrl 与书名）。`web/index.html`、`manifest` 仅 Web UI
+- 契约结论：`/api/m/*` 路径、参数、回传字段、鉴权、软总线任务与超时全部不变；安卓客户端 `POST /api/m/ebook/upload` 不传 `bookUrl/tocHash/complete`，上述收紧零影响
+- 客户端改动：无代码改动，仅版号与 md 同步；`4.0.10.1` 的 `FnReaderNb` 本地转 md 保持
+- 版本：服务端 `4.0.13` → 客户端 `4.0.13.1` / `4001301`
+- 三包校验：`aapt2 badging` 应为 `versionCode=4001301` `versionName=4.0.13.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.13.1）**`

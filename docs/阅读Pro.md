@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4001001`（当前 4.0.10.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4001301`（当前 4.0.13.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -84,6 +84,13 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.0.13.1（versionCode 4001301）：仅同步服务端 4.0.11–4.0.13，无客户端代码改动
+
+- 上游连发三版：`v4.0.11`（代理 md 绑定安全修复，未单独打 tag）、`v4.0.12`（`6acfbf05`，2026-11-29T23:57:32Z）、`v4.0.13`（`bb317e0d`，main，2026-11-30T01:07:58Z，`书架删除墓碑生效`）
+- 文档：`docs/APP同步接口.md` 未变 50,153 B（`7D7D53CC4F64…`）；`docs/更新日志.md` 49,392 B、`docs/更新日志.txt` 68,146 B（新增三版段落）；`docs/电子书解析引擎接入.md` 33,443 B，仅 +2 行补充代理端上传说明
+- 服务端改动：`server.js` +89/−40（代理 md 同名覆盖仅限已绑定 sha、`complete-exists` 不再返回已删 sha、`complete=0` 判定前移到覆盖/删除之前、删除电子书回退 `shelf.localMd`、`linkLocalEbooksToShelf` 与 pending 升级尊重删除墓碑）；`web/index.html` 与 `manifest` 仅 Web UI
+- 客户端影响：**零代码改动**。本端 `POST /api/m/ebook/upload` 不带 `bookUrl/tocHash/complete`，不触发上述收紧；服务端书架墓碑控制扫描时自动加回，与客户端本地墓碑（2.0 主线第 2 条）互不冲突
+- 版本：服务端 `4.0.13` → 客户端 `4.0.13.1` / versionCode `4001301`
 ## 4.0.10.1（versionCode 4001001）：`.nb` 改由客户端本地转 Markdown
 
 - 上游 `v4.0.10`（main `2a38f00`，2026-11-29T23:13:20Z，`部分 md 不覆盖完整版本`）；`v4.0.9`（`a513420e`，`代理 md 上传按 TOC 绑定`）在其前
