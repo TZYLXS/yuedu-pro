@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4001301`（当前 4.0.13.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4001501`（当前 4.0.15.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -84,6 +84,12 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.0.15.1（versionCode 4001501）：仅同步服务端 4.0.14–4.0.15，无客户端代码改动
+
+- 上游 `v4.0.14`（`79fb9f31`，2026-11-30T01:19:58Z，`release(v4.0.14): 换源弹窗空书名/Undefined 修复`）、`v4.0.15`（`4d79f8fe`，main，2026-11-30T01:33:34Z，`release(v4.0.15): 墓碑宽松匹配与加书清墓碑`）
+- 改动面：`tombstone.js`（+82/−57，新增 `normName`/`removeByName`/`matchesName`）、`server.js`（+2/−5，`linkLocalEbooksToShelf` 改用 `tombstone.matchesName`，显式加书按书名清墓碑）、`web/app.js`（换源弹窗只在对象带 `bookUrl` 与 `name` 时当书）、`index.html`、`manifest`
+- 客户端判定：`docs/APP同步接口.md` 未在变更清单内，`/api/m/*` 契约零变化；本端不传 `bookUrl`/`tocHash`/`complete`，不受影响 —— 本版无客户端代码改动
+- 版本：服务端 `4.0.15` → 客户端 `4.0.15.1` / versionCode `4001501`
 ## 4.0.13.1（versionCode 4001301）：仅同步服务端 4.0.11–4.0.13，无客户端代码改动
 
 - 上游连发三版：`v4.0.11`（代理 md 绑定安全修复，未单独打 tag）、`v4.0.12`（`6acfbf05`，2026-11-29T23:57:32Z）、`v4.0.13`（`bb317e0d`，main，2026-11-30T01:07:58Z，`书架删除墓碑生效`）

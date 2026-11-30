@@ -729,3 +729,13 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 客户端改动：无代码改动，仅版号与 md 同步；`4.0.10.1` 的 `FnReaderNb` 本地转 md 保持
 - 版本：服务端 `4.0.13` → 客户端 `4.0.13.1` / `4001301`
 - 三包校验：`aapt2 badging` 应为 `versionCode=4001301` `versionName=4.0.13.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.13.1）**`
+
+## 39 客户端 4.0.15.1（2026-11-30）：仅同步服务端 4.0.14–4.0.15，无客户端代码改动
+
+- 服务端：`v4.0.15`（`4d79f8fe`，main，2026-11-30T01:33:34Z，`墓碑宽松匹配与加书清墓碑`）；其前 `v4.0.14`（`79fb9f31`，2026-11-30T01:19:58Z，`换源弹窗空书名/Undefined 修复`）
+- 文档：`docs/APP同步接口.md` 未在本次变更清单内（§19 代理 md 目录绑定仍在）；`docs/更新日志.md` +12、`docs/更新日志.txt` +13/−1 新增两版段
+- 服务端改动：`tombstone.js` 重写（+82/−57）新增 `normName`（去空白/标点/书名号/常见前缀与扩展名并小写）、`removeByName`、`matchesName`；`server.js`（+2/−5）`linkLocalEbooksToShelf` 改用 `tombstone.matchesName`，网页显式加书按书名清墓碑；`web/app.js` 换源弹窗只在对象带 `bookUrl` 与 `name` 时当书，避免事件对象误用；`index.html`、`manifest` 仅 Web UI
+- 契约结论：`/api/m/*` 路径、参数、回传字段、鉴权、软总线任务与超时全部不变；书名墓碑宽松匹配只影响服务端自动加书与网页显式加书两个入口，安卓客户端 `POST /api/m/ebook/upload` 不带 `bookUrl/tocHash/complete`，零影响
+- 客户端改动：无代码改动，仅版号与 md 同步；`4.0.10.1` 的 `FnReaderNb` 本地转 md 保持
+- 版本：服务端 `4.0.15` → 客户端 `4.0.15.1` / `4001501`
+- 三包校验：`aapt2 badging` 应为 `versionCode=4001501` `versionName=4.0.15.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.15.1）**`
