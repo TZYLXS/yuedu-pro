@@ -764,3 +764,10 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 客户端：`FnReaderRemote.probeToc` 在加载目录失败时直探 `/api/m/toc`；`needTocText` 把 409 needToc 翻成用户能懂的话；`FnReaderAutoSync.handleLoadTocError` 按 `retryAfter`（夹 3–600 秒）自动重试一次，目录已解析好则立即重新加载；`ReadBookViewModel.loadChapterList` 接入
 - 其它契约零变化：`/api/m/cover` 的 `coverVer`、书架/进度、软总线任务类型与超时、鉴权均未改
 - 自测：Pro 关增量编译后 `:app:compileAppDebugKotlin` 通过；A4 `:app:assembleAppRelease` 通过；三包 aapt2 dump badging、apksigner verify 通过
+
+## 43 客户端 4.0.19.1（2026-12-01）：仅同步服务端版本（4.0.19 p0/pn 单章分段，客户端无改动）
+
+- 上游：FnReader `v4.0.19`（`80072ea`，2026-12-01T10:59:07Z），改动为 `server.js` 的 `/api/content` 分段 + `web/app.js` / `index.html` / `manifest` / 三份更新日志
+- 契约：`/api/content` 新增可选 `p0`/`pn`（默认 800 段或约 12 万字），响应补 `paraTotal`/`paraStart`/`paraCount`/`hasMore`/`nextPara`；不传即老行为
+- 客户端：`/api/m/toc`、`/api/m/content`、`/api/m/legado/*`、`/api/m/refreshToc` 未变，`409` + `{needToc,retryAfter}` 语义不变；App 代码零改动，仅版号 4.0.19.1 / `4001901`
+- 回传口径：无新增字段或任务类型；客户端 `content` 任务仍整章回传，不加 `p0`/`pn`
