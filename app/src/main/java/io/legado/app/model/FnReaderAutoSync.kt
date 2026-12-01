@@ -81,6 +81,10 @@ object FnReaderAutoSync {
     private const val KEY_SHELF_REMOTE_DELETED = "fnReaderShelfRemoteDeleted"
     /** 一次性放行：用户点了「恢复已删的书」后，下一轮对墓碑里的书带 force:true */
     private const val KEY_FORCE_RESTORE = "fnReaderForceRestore"
+    /** 4.0.17 §4.1：每本书上次成功推送的封面指纹（bookUrl -> sig），变了才重推 */
+    private const val KEY_COVER_SIG = "fnReaderCoverSig"
+    /** 服务端是否认 coverVer（响应不带 coverVer 说明服务端还是 4.0.16，只提示不阻断） */
+    private const val KEY_NO_COVER_VER = "fnReaderNoCoverVer"
     /** 上次成功回传进度的时间水位，避免每 5 分钟把整库进度再推一遍 */
     private const val KEY_PROGRESS_SYNCED = "fnReaderProgressSyncedMs"
     /** 上次同步成功时本机书源地址快照，用来识别本机删掉的源 */
@@ -89,6 +93,8 @@ object FnReaderAutoSync {
     private var bookPushJob: Coroutine<Unit>? = null
     /** 阅读进度 3 秒防抖推送，对应清单“翻页/退出/切后台” */
     private var progressPushJob: Coroutine<Unit>? = null
+    /** 换完封面 2 秒防抖推送，只打 /api/m/cover */
+    private var coverPushJob: Coroutine<Unit>? = null
 
     suspend fun run(base: String, token: String): Result = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
@@ -333,7 +339,8 @@ object FnReaderAutoSync {
             }
             if (serverUrls.contains(book.bookUrl)) {
                 toProgress.add(book)
-                if (needsCoverFix(serverCovers[book.bookUrl])) {
+                // 服务端还没封面，或者本机这张换过（4.0.17 coverVer）：都重推一次
+                if (needsCoverFix(serverCovers[book.bookUrl]) || coverChanged(book)) {
                     if (localCoverData(book) != null) {
                         toCover.add(book)
                     } else if (hasCover(book)) {
@@ -368,7 +375,9 @@ object FnReaderAutoSync {
                 toPush.add(book)
                 toProgress.add(book)
                 localBooks++
-                if (localCoverData(book) != null) toCover.add(book)
+                if (needsCoverFix(serverCovers[book.bookUrl]) || coverChanged(book)) {
+                    if (localCoverData(book) != null) toCover.add(book)
+                }
             }
         }
 
@@ -386,6 +395,8 @@ object FnReaderAutoSync {
                 boundLocal += r[1]
                 pendingLocal += r[2]
                 serverSkippedDeleted += r[3]
+                // 内嵌 coverData 的这几本已经带上了，记指纹，下一轮不再重复推
+                toPush.filter { localCoverData(it) != null }.forEach { saveCoverSig(it) }
             }.onFailure { failed = FnReaderRemote.describeError(it) }
         }
         if (toCover.isNotEmpty()) {
@@ -458,16 +469,19 @@ object FnReaderAutoSync {
         return intArrayOf(added, bound, pending, skippedDeleted)
     }
 
-    /** 清单 §5：独立封面上传接口，data 为 data:image/...;base64, 形式 */
+    /** 清单 §5：独立封面上传接口，data 为 data:image/...;base64, 形式（4.0.17 起带 coverVer） */
     private suspend fun pushCovers(base: String, token: String, books: Collection<Book>): Int {
         if (appCtx.getPrefString(KEY_NO_COVER_API, "0") == "1") return 0
         var ok = 0
         for (book in books) {
             val (mime, b64) = localCoverData(book) ?: continue
+            // 每次换封面给一个新的版本值，服务端拿它参与文件名，URL 才会变、7 天缓存才会失效
+            val coverVer = System.currentTimeMillis()
             val payload = JSONObject().apply {
                 put("bookUrl", book.bookUrl)
                 put("mime", mime)
                 put("data", "data:$mime;base64,$b64")
+                put("coverVer", coverVer)
             }.toString()
             val r = FnReaderRemote.fetch("POST", "$base/api/m/cover", token, payload, 120000)
             if (r.first == 404) {
@@ -475,6 +489,9 @@ object FnReaderAutoSync {
                 break
             }
             if (r.first !in 200..299) throw IllegalStateException(FnReaderRemote.explainCode(r.first, r.second))
+            val echoed = runCatching { JSONObject(r.second).has("coverVer") }.getOrDefault(false)
+            appCtx.putPrefString(KEY_NO_COVER_VER, if (echoed) "0" else "1")
+            saveCoverSig(book)
             ok++
         }
         return ok
@@ -546,10 +563,12 @@ object FnReaderAutoSync {
                 put("localFile", true)
                 put("fileName", fileNameOf(book))
             }
-            remoteCover(book.coverUrl)?.let { put("coverUrl", it) }
+            remoteCover(coverSourceOf(book))?.let { put("coverUrl", it) }
             localCoverData(book)?.let { (mime, data) ->
                 put("coverMime", mime)
                 put("coverData", data)
+                // 4.0.17 §4.1：内嵌封面也带版本号，服务端据此换文件名
+                put("coverVer", System.currentTimeMillis())
             }
             book.intro?.takeIf { it.isNotEmpty() }?.let { put("intro", it.take(500)) }
             if (book.totalChapterNum > 0) put("totalChapterNum", book.totalChapterNum)
@@ -588,12 +607,61 @@ object FnReaderAutoSync {
         serverCover.orEmpty().trim().let { it.isEmpty() || !it.contains("/api/covers/") }
 
     private fun hasCover(book: Book): Boolean =
-        remoteCover(book.coverUrl) != null || localCoverData(book) != null
+        remoteCover(coverSourceOf(book)) != null || localCoverData(book) != null
+
+    /**
+     * 4.0.17：App 内手动换封面写的是 customCoverUrl，getDisplayCover() 也是它优先，
+     * 这里按同一优先级取实际要同步的封面（空值和占位符回落到 coverUrl）。
+     */
+    private fun coverSourceOf(book: Book): String? {
+        val custom = book.customCoverUrl?.trim().orEmpty()
+        if (custom.isNotEmpty() && custom != "use_default_cover") return custom
+        return book.coverUrl?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** 封面指纹：本地文件看 size+mtime，网络地址看 URL 本身；指纹变了才重推 */
+    private fun coverSig(book: Book): String? {
+        val src = coverSourceOf(book) ?: return null
+        if (remoteCover(src) != null) return "u:$src"
+        if (src.startsWith("content://", true)) return "c:$src"
+        val file = runCatching { File(src.removePrefix("file://")) }.getOrNull() ?: return null
+        if (!file.isFile) return null
+        return "f:${file.length()}:${file.lastModified()}"
+    }
+
+    private fun loadCoverSigs(): HashMap<String, String> {
+        val map = HashMap<String, String>()
+        val raw = appCtx.getPrefString(KEY_COVER_SIG, "").orEmpty()
+        if (raw.isEmpty()) return map
+        runCatching {
+            val obj = JSONObject(raw)
+            for (k in obj.keys()) map[k] = obj.optString(k)
+        }
+        return map
+    }
+
+    private fun coverChanged(book: Book): Boolean {
+        val sig = coverSig(book) ?: return false
+        return loadCoverSigs()[book.bookUrl] != sig
+    }
+
+    private fun saveCoverSig(book: Book) {
+        val sig = coverSig(book) ?: return
+        val map = loadCoverSigs()
+        if (map[book.bookUrl] == sig) return
+        map[book.bookUrl] = sig
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k, v) }
+        appCtx.putPrefString(KEY_COVER_SIG, obj.toString())
+    }
+
+    /** 服务端是否已按 4.0.17 认 coverVer（未认时不影响功能，只是 URL 不会变） */
+    fun isCoverVerSupported(): Boolean = appCtx.getPrefString(KEY_NO_COVER_VER, "0") != "1"
 
     /** 本机封面文件（阅读把用户选的封面存在本地路径），转 base64 直接走 coverData */
     private fun localCoverData(book: Book): Pair<String, String>? {
-        val url = book.coverUrl?.trim().orEmpty()
-        if (url.isEmpty() || remoteCover(url) != null || url.startsWith("content://", true)) return null
+        val url = coverSourceOf(book) ?: return null
+        if (remoteCover(url) != null || url.startsWith("content://", true)) return null
         val file = File(url.removePrefix("file://"))
         if (!file.isFile || file.length() <= 0 || file.length() > 8L * 1024 * 1024) return null
         val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
@@ -627,6 +695,22 @@ object FnReaderAutoSync {
                 if (restore.isNotEmpty()) {
                     clearTombstones(restore)
                 }
+                Unit
+            }
+        }
+    }
+
+    /** 换完封面立刻推一次（2 秒去抖），只打 /api/m/cover，不等下一轮整轮同步 */
+    fun scheduleCoverPush(book: Book) {
+        if (!isConfigured()) return
+        if (localCoverData(book) == null && remoteCover(coverSourceOf(book)) == null) return
+        synchronized(this) {
+            coverPushJob?.cancel()
+            coverPushJob = Coroutine.async(context = Dispatchers.IO) {
+                delay(2000)
+                val base = serverBase() ?: return@async
+                val token = serverToken() ?: return@async
+                runCatching { pushCovers(base, token, listOf(book)) }
                 Unit
             }
         }

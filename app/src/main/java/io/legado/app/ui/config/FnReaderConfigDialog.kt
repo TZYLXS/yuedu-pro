@@ -1451,6 +1451,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             (cover ?: localCover(book))?.let { (mime, data) ->
                 put("coverMime", mime)
                 put("coverData", data)
+                put("coverVer", System.currentTimeMillis())
             }
             put("chapters", chapters)
             if (images.length() > 0) put("images", images)
@@ -1671,17 +1672,24 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     private fun remoteCover(url: String?): String? =
         url?.trim()?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
 
+    /** 4.0.17：手动换封面存在 customCoverUrl，展示也以它优先，推服务端必须按同一优先级取 */
+    private fun coverSrc(book: Book): String? {
+        val custom = book.customCoverUrl?.trim().orEmpty()
+        if (custom.isNotEmpty() && custom != "use_default_cover") return custom
+        return book.coverUrl?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
     /** 本机有封面吗（在线 URL 或本地图片文件都算） */
     private fun hasCover(book: Book): Boolean =
-        remoteCover(book.coverUrl) != null || localCover(book) != null
+        remoteCover(coverSrc(book)) != null || localCover(book) != null
 
     /**
      * 读本机封面文件，返回 mime 与 base64。阅读把封面缓存在应用私有目录，
      * 这里直接读文件；超过上限或读不出来就放弃（服务端单张上限 8 MB）。
      */
     private fun localCover(book: Book): Pair<String, String>? {
-        val url = book.coverUrl?.trim().orEmpty()
-        if (url.isEmpty() || remoteCover(url) != null || url.startsWith("content://", true)) return null
+        val url = coverSrc(book) ?: return null
+        if (remoteCover(url) != null || url.startsWith("content://", true)) return null
         val file = File(url.removePrefix("file://"))
         if (!file.isFile || file.length() <= 0 || file.length() > MAX_COVER_BYTES) return null
         val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
@@ -1705,7 +1713,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     private suspend fun fetchCoverData(books: Collection<Book>): Map<String, Pair<String, String>> =
         coroutineScope {
             val jobs = books.asSequence()
-                .filter { remoteCover(it.coverUrl) != null && localCover(it) == null }
+                .filter { remoteCover(coverSrc(it)) != null && localCover(it) == null }
                 .distinctBy { it.bookUrl }
                 .take(MAX_COVER_FETCH)
                 .map { book -> book.bookUrl to async(Dispatchers.IO) { downloadCover(book) } }
@@ -1716,7 +1724,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         }
 
     private fun downloadCover(book: Book): Pair<String, String>? {
-        val url = remoteCover(book.coverUrl) ?: return null
+        val url = remoteCover(coverSrc(book)) ?: return null
         // 实测有两种站：① 完全不看 Referer（带任何 Referer 反被 403，如 gdbzkz.la）；
         // ② 必须带自己域名的 Referer（如部分 txt 站）。所以先空着试，再退图片域名、书源地址。
         val refs = ArrayList<String>()
@@ -1878,10 +1886,11 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             put("author", book.author)
             put("origin", origin)
             if (originName.isNotEmpty()) put("originName", originName)
-            remoteCover(book.coverUrl)?.let { put("coverUrl", it) }
+            remoteCover(coverSrc(book))?.let { put("coverUrl", it) }
             (cover ?: localCover(book))?.let { (mime, data) ->
                 put("coverMime", mime)
                 put("coverData", data)
+                put("coverVer", System.currentTimeMillis())
             }
             book.intro?.takeIf { it.isNotEmpty() }?.let { put("intro", it.take(500)) }
             if (book.totalChapterNum > 0) put("totalChapterNum", book.totalChapterNum)

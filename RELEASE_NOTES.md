@@ -1,19 +1,20 @@
-# 阅读Pro 4.0.16.1
+# 阅读Pro 4.0.17.1
 
-同步 FnReader `v4.0.16`（tag `4e37042e`，2026-12-01T00:29:37Z）及 main `fee48296`（2026-12-01T01:06:02Z）。**本版有客户端代码改动：落实本地书墓碑双向同步与设备归属。**
+同步 FnReader `v4.0.17`（tag `62fc680`，1122 已升级）。**本版有客户端代码改动：修「App 内手动换封面不同步到服务端/Web」整条链路。** 服务端接口按我方需求单实现，客户端按新契约对接。
 
 ## 本版内容
 
-- 上游契约（`docs/APP同步接口.md` §20，4.0.16 起生效）：
-  - `POST /api/m/books` 中 `localFile=true` / `local://` 条目受删除墓碑约束，重复上报返回 `skippedDeleted+1`，恢复需 `force:true`
-  - 墓碑匹配覆盖 `local://` URL、按文件名生成的 pending URL、`ebook://sha1` 与宽松书名
-  - `addedBy`：`/api/m/books` 与 `/api/m/progress/batch` 都记录 `x-device-id`（缺失记 `unknown`），书架接口原样返回
-- 客户端改动（Pro 先改，A4 逐条对齐）：
-  - 新增远端墓碑：服务端书架上消失过的 `bookUrl` 记入 `fnReaderShelfRemoteDeleted`，自动同步不再把它推回去，解决「网页端删了又被 App 推回来」
-  - 本机墓碑增强：本机删过的书按 `bookUrl` + 规范书名双重拦截，同名不同源的副本也顶不回已删的书
-  - 响应解析：`/api/m/books`、`/api/m/progress/batch` 读取 `skippedDeleted`，同步摘要显示「已删不回推 N 本」「服务端墓碑拦截 N 本」
-  - 设备归属：`FnReaderRemote.deviceHeaders` 统一附带 `X-Device-Id = AppConst.androidId`
-  - 恢复路径：设置页新增「恢复已删的书」，清空本机墓碑后按 `force:true` 重推；用户重新加回单本时该书自动 force 推送
-- 上游同时把电子书章节上限改为可配（默认不限）、增加 `/api/m/bus` 别名与设备 24h TTL —— 纯服务端，客户端无需改动
-- 版本：服务端 `4.0.16` → 客户端 `4.0.16.1` / versionCode `4001601`
-- 产物：`yuedu_pro_app_4.0.16.1-arm64.apk`、`yuedu_pro_app_4.0.16.1-armv7.apk`
+- 原先断在三处，本版逐个补齐：
+  - 采集层只读 `coverUrl`，而 App 内手动换封面写的是 `customCoverUrl`（`BookInfoActivity.coverChangeTo` / `BookInfoEditActivity` / `BookInfoViewModel.upCoverByRule`）——现在 `coverSourceOf` 按 `customCoverUrl` 优先取值，`localCoverData`、`hasCover`、手动「同步书架」全部同源
+  - 已同步过的书只进进度分支，补封面又被「服务端封面含 `/api/covers/` 就判不用修」挡住——现在 `runPush` 的补封面条件放宽为「服务端缺 或 本机封面指纹变了」，新增 `coverSig`（本地文件 `size:mtime`、在线地址取 URL）与 `fnReaderCoverSig` 快照
+  - 换封面不触发同步——新增 `scheduleCoverPush`（2 秒去抖，只打 `POST /api/m/cover`），接到换封面、编辑保存、自动搜封面三处
+- 服务端 4.0.17 契约（我方需求单，已实现）：
+  - `POST /api/m/cover` 的 JSON 方式新增可选 `coverVer` 字段；二进制方式支持 `?v=<coverVer>`
+  - 文件名 `sha1(bookUrl+"|"+coverVer).slice(0,16)`，不带 `coverVer` 时行为同 4.0.16（`sha1(bookUrl)`）——每次换封面都是新文件名，绕开 `/api/covers/` 的 `max-age=604800`
+  - 响应 `{ok,coverUrl,size,book,coverVer}`；换封面后删除旧 `/api/covers/<file>`
+  - 广播 `{type:"cover",bookUrl,coverUrl,coverVer}`，Web 书架自动重绘并提示「App 已更新封面」
+  - `GET /api/books` 新增 `coverAt`（毫秒）与 `coverSource`（`client` / `server` / 空）
+- 客户端发送：`pushCovers` 与 `/api/m/books` 内嵌 `coverData` 都带 `coverVer=System.currentTimeMillis()`；响应不带 `coverVer` 时只记「服务端未升级」，不阻断
+- 文档：`README.md`、`docs/阅读Pro.md`、`docs/飞牛书库接入.md`（新增第九节）、`docs/app回传接受规范.md`（新增 §41）、应用内 `updateLog.md` 已同步
+- 版本：服务端 `4.0.17` → 客户端 `4.0.17.1` / versionCode `4001701`
+- 产物：`yuedu_pro_app_4.0.17.1-arm64.apk`、`yuedu_pro_app_4.0.17.1-armv7.apk`

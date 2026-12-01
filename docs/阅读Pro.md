@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4001601`（当前 4.0.16.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4001701`（当前 4.0.17.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -84,6 +84,14 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.0.17.1（versionCode 4001701）：手动换封面同步到服务端与 Web
+
+- 上游：服务端 `v4.0.17`（tag `62fc680`，1122 已升级），按本端需求单实现封面版本化
+- 契约：`POST /api/m/cover` 与 `/api/m/books` 内嵌 `coverData` 均接受可选 `coverVer`，服务端用 `sha1(bookUrl+"|"+coverVer)` 生成文件名，响应回 `coverVer`；`GET /api/books` 新增 `coverAt` / `coverSource`
+- 客户端：`FnReaderAutoSync` 新增 `coverSourceOf`（`customCoverUrl` 优先）、`coverSig`/`coverChanged`/`saveCoverSig` 指纹（`size:mtime` 或 URL），换过才重推；`pushCovers` 与内嵌封面都带 `coverVer=System.currentTimeMillis()`；`runPush` 的补封面条件从「仅服务端缺」放宽为「服务端缺 或 本机换过」
+- 客户端：新增 `scheduleCoverPush(book)`（2 秒去抖、只打 `/api/m/cover`），接到 `BookInfoActivity.coverChangeTo`、`BookInfoEditActivity.saveData`、`BookInfoViewModel.upCoverByRule`
+- 客户端：`FnReaderConfigDialog` 手动「同步书架」同样按 `customCoverUrl` 优先取封面，内嵌 `coverVer`
+- 版本：服务端 `4.0.17` → 客户端 `4.0.17.1` / `4001701`
 ## 4.0.16.1（versionCode 4001601）：本地书墓碑双向同步与设备归属
 
 - 上游 `v4.0.16`（`4e37042e`，2026-12-01T00:29:37Z），main 后续文档提交 `fee48296`（2026-12-01T01:06:02Z）

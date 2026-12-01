@@ -22,6 +22,7 @@ import io.legado.app.help.book.*
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.lib.webdav.ObjectNotFoundException
 import io.legado.app.model.BookCover
+import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.model.ReadBook
 import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.localBook.LocalBook
@@ -104,6 +105,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                     bookData.postValue(book)
                     if (inBookshelf) {
                         saveBook(book)
+                        FnReaderAutoSync.scheduleCoverPush(book)
                     }
                 }
             }

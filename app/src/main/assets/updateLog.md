@@ -12,6 +12,16 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/01（4.0.17.1）**
+
+- 上游服务端 `v4.0.17`（tag `62fc680`，1122 已升级）：按本端需求单实现封面版本化
+- 契约：`POST /api/m/cover` 与 `/api/m/books` 内嵌 `coverData` 接受可选 `coverVer`，文件名 `sha1(bookUrl+"|"+coverVer)`；响应回 `coverVer`；换封面删旧文件；广播 `{type:"cover",bookUrl,coverUrl,coverVer}`；`GET /api/books` 新增 `coverAt` / `coverSource`
+- 客户端改动：修「App 内手动换封面不同步到服务端」——`localCoverData` / `hasCover` 改为 `customCoverUrl` 优先（手动换封面写的就是它，原来完全没采集）
+- 客户端改动：新增封面指纹（本地文件 `size:mtime`、在线地址取 URL），`runPush` 的补封面条件从「服务端缺封面」放宽为「服务端缺 或 本机换过」，已同步过的书也能换封面
+- 客户端改动：`pushCovers` 与内嵌封面都带 `coverVer=System.currentTimeMillis()`，服务端据此换文件名，绕开 `/api/covers/` 的 7 天缓存
+- 客户端改动：新增 `scheduleCoverPush`（2 秒去抖、只打 `/api/m/cover`），换封面 / 保存编辑 / 自动搜封面后立即同步；手动「同步书架」同样按 `customCoverUrl` 优先并带 `coverVer`
+- 实测：Pro / A4 `compileAppDebugKotlin` 通过；三包 aapt2 / apksigner 校验通过；服务端四条验收见发版记录
+- 版本：服务端 `4.0.17` → 客户端 `4.0.17.1` / versionCode `4001701`
 **2026/12/01（4.0.16.1）**
 
 - 上游 `v4.0.16`（tag `4e37042e`，`2026-12-01T00:29:37Z`）之后 main 推进到 `fee48296`（`2026-12-01T01:06:02Z`，文档同步 4.0.x 适配清单与 API 接口清单）

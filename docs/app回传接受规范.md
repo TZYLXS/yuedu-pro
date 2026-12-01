@@ -748,3 +748,11 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 客户端行为：自动同步（5 分钟一轮）永不回推墓碑书；手动「同步书架」同样守墓碑；「恢复已删的书」清墓碑后 force 重推
 - 请求头：`/api/m/books`、`/api/m/progress/batch`、`/api/m/progress` 均带 `X-Device-Id`
 - 自测：Pro / A4 编译通过；三包 aapt2 dump badging、apksigner verify 通过
+## 41 客户端 4.0.17.1（2026-12-01）：手动换封面同步与 coverVer
+
+- 上游：服务端 `v4.0.17`（tag `62fc680`），按本端需求单实现
+- `POST /api/m/cover`：JSON 方式新增可选 `coverVer` 字段；二进制方式支持 `?v=<coverVer>`。服务端文件名 `sha1(bookUrl+"|"+coverVer).slice(0,16)`，不带时退回 `sha1(bookUrl)`；响应 `{ok,coverUrl,size,book,coverVer}`
+- `POST /api/m/books`：内嵌 `coverData` 同样可带 `coverVer`；覆盖已有书的封面并删除旧 `/api/covers/<file>`
+- 广播：换封面成功广播 `{type:"cover",bookUrl,coverUrl,coverVer}`，Web 书架重绘并提示；`GET /api/books` 新增 `coverAt` / `coverSource`
+- 客户端：封面取值 `customCoverUrl` 优先（手动换封面写的就是它），`coverSig` 指纹（本地文件 `size:mtime`、在线地址取 URL）变了才重推；`scheduleCoverPush` 2 秒去抖直推 `/api/m/cover`；已同步过的书不再被「服务端有 /api/covers/ 就跳过」挡住
+- 自测：Pro / A4 编译通过；三包 aapt2 dump badging、apksigner verify 通过

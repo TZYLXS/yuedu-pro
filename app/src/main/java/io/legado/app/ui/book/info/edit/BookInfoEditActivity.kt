@@ -11,6 +11,7 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.BookType
 import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ActivityBookInfoEditBinding
+import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
@@ -113,6 +114,8 @@ class BookInfoEditActivity :
             setResult(Activity.RESULT_OK)
             finish()
         }
+        // 4.0.17：保存后立刻同步封面（含刚选的本地图片）
+        FnReaderAutoSync.scheduleCoverPush(book)
     }
 
     override fun coverChangeTo(coverUrl: String) {

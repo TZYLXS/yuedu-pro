@@ -31,6 +31,7 @@ import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.getPrimaryTextColor
 import io.legado.app.model.BookCover
+import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.model.remote.RemoteBookWebDav
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.audio.AudioPlayActivity
@@ -654,6 +655,8 @@ class BookInfoActivity :
             showCover(book)
             if (viewModel.inBookshelf) {
                 viewModel.saveBook(book)
+                // 4.0.17：手动换封面后立刻同步一次，不等下一轮整轮同步
+                FnReaderAutoSync.scheduleCoverPush(book)
             }
         }
     }
