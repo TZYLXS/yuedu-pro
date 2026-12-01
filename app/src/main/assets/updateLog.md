@@ -12,6 +12,15 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/01（4.0.18.1）**
+
+- 上游服务端 `v4.0.18`（tag `93272eb`，2026-12-01T10:36:59Z）：超长单章不再卡死（`paragraphsToMarkdown` 由 O(n²) 改线性拼接）；书源解析全部下放 worker 并加 30 秒单任务超时、卡住即重建 worker
+- 契约变更：目录没解析好时 `/api/m/toc`、`/api/m/content`（含 `/api/m/legado/toc` 等）由 `502` 改成 `409` + `{error,needToc:true,retryAfter}`，失败书 10 分钟内不再自动重试
+- 客户端改动：`FnReaderRemote` 新增 `TocProbe` 与 `probeToc`（直接问 `/api/m/toc` 要一次目录），并把 409 needToc 翻成「目录还没解析好，约 N 秒后自动重试」的人话
+- 客户端改动：`FnReaderAutoSync.handleLoadTocError` —— 打开飞牛书「加载目录失败」时先探测服务端：`needToc` 按 `retryAfter` 自动重试（3–600 秒），目录已解析好则立即重新加载，不再只弹「加载目录失败」
+- 客户端改动：`ReadBookViewModel.loadChapterList` 失败分支接入上述处理，非飞牛书或未配置服务器时保持原提示
+- 实测：Pro 暂关增量编译后 `:app:compileAppDebugKotlin` 通过；A4 release 构建隐式编译通过；三包 aapt2 / apksigner 校验通过
+- 版本：服务端 `4.0.18` → 客户端 `4.0.18.1` / versionCode `4001801`
 **2026/12/01（4.0.17.1）**
 
 - 上游服务端 `v4.0.17`（tag `62fc680`，1122 已升级）：按本端需求单实现封面版本化

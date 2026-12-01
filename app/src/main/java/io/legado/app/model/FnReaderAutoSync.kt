@@ -11,6 +11,8 @@ import io.legado.app.ui.config.FnReaderConfigDialog
 import io.legado.app.utils.GSON
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.putPrefString
+import io.legado.app.utils.toastOnUi
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -752,6 +754,42 @@ object FnReaderAutoSync {
                 Unit
             }
         }
+    }
+
+    /**
+     * 4.0.18 起服务端把书源解析全下放 worker（单任务 30 秒超时、失败书 10 分钟冷却），
+     * 目录没就绪时 `/api/m/toc` 由 502 改成 409 + `needToc`/`retryAfter`。
+     * 打开飞牛书「加载目录失败」时先问服务端一次：是 needToc 就按 retryAfter 自动重试，
+     * 而不是让用户对着「加载目录失败」干瞪眼。
+     * @return true 表示已接管（已排重试或已恢复），false 不是飞牛书或没配置，交回原提示
+     */
+    fun handleLoadTocError(scope: CoroutineScope, book: Book, retry: () -> Unit): Boolean {
+        if (isLocalFileBook(book) || !isConfigured()) return false
+        val base = serverBase() ?: return false
+        val token = serverToken() ?: return false
+        if (!book.origin.startsWith(base)) return false
+        Coroutine.async(scope, context = Dispatchers.IO) {
+            val probe = FnReaderRemote.probeToc(base, token, book.bookUrl) ?: return@async
+            when {
+                probe.code == 200 && probe.chapters > 0 -> {
+                    appCtx.toastOnUi("服务端目录已解析好（${probe.chapters} 章），重新加载")
+                    retry()
+                }
+
+                probe.needToc -> {
+                    val wait = probe.retryAfter.coerceIn(3, 600)
+                    appCtx.toastOnUi("服务端目录还在解析（needToc），$wait 秒后自动重试")
+                    delay(wait * 1000L)
+                    retry()
+                }
+
+                else -> appCtx.toastOnUi(
+                    "服务端目录不可用：${probe.error.take(60).ifEmpty { "HTTP ${probe.code}" }}"
+                )
+            }
+            Unit
+        }
+        return true
     }
 
     private fun isConfigured(): Boolean {

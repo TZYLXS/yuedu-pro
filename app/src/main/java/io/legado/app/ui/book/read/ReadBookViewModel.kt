@@ -23,6 +23,7 @@ import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
+import io.legado.app.model.FnReaderAutoSync
 import io.legado.app.model.ImageProvider
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
@@ -199,7 +200,13 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
                         ReadBook.upMsg(null)
                         ReadBook.loadContent(resetPageOffset = true)
                     }.onError {
-                        ReadBook.upMsg(context.getString(R.string.error_load_toc))
+                        // 4.0.18：飞牛书目录没解析好会回 409 needToc，按 retryAfter 自动重试一次，否则才报通用错误
+                        val handled = FnReaderAutoSync.handleLoadTocError(viewModelScope, book) {
+                            loadChapterList(book)
+                        }
+                        if (!handled) {
+                            ReadBook.upMsg(context.getString(R.string.error_load_toc))
+                        }
                     }
             }
         }

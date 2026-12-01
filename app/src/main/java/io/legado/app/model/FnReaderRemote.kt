@@ -821,6 +821,41 @@ object FnReaderRemote {
     /** 把 HTTP 状态码翻成人话，供自动同步的失败提示复用 */
     fun explainCode(code: Int, body: String): String = explain(code, body)
 
+    /**
+     * 4.0.18 起：服务端把书源解析全部下放 worker，并加了单任务超时与失败冷却。
+     * 目录没解析好时 `/api/m/toc`、`/api/m/content` 由 502 改成 409 + `{needToc:true,retryAfter}`，
+     * 意思是「别立刻重试，等 retryAfter 秒」。
+     */
+    fun needTocText(body: String): String {
+        val retry = runCatching { JSONObject(body).optInt("retryAfter", 0) }.getOrDefault(0)
+        val wait = if (retry > 0) "约 $retry 秒后" else "稍后"
+        return "这本书的目录服务端还没解析好（needToc），$wait 自动重试；长时间失败说明书源规则卡住了，换源或等冷却结束"
+    }
+
+    /** 目录探测结果：code=409 即 needToc，retryAfter 是服务端建议的等待秒数 */
+    data class TocProbe(val code: Int, val chapters: Int, val retryAfter: Int, val error: String = "") {
+        val needToc: Boolean get() = code == 409
+    }
+
+    /**
+     * 直接问服务端要一次目录，用来在「加载目录失败」时判断是不是 4.0.18 的 needToc；
+     * 服务端解析成功时这里也会顺带把这本书的目录解析掉。
+     */
+    suspend fun probeToc(base: String, token: String, bookUrl: String): TocProbe? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val url = "$base/api/m/toc?url=${URLEncoder.encode(bookUrl, "UTF-8")}"
+                val (code, body) = fetch("GET", url, token, readTimeoutMs = 60000)
+                val obj = runCatching { JSONObject(body) }.getOrNull()
+                TocProbe(
+                    code = code,
+                    chapters = obj?.optJSONArray("chapters")?.length() ?: 0,
+                    retryAfter = obj?.optInt("retryAfter", 0) ?: 0,
+                    error = obj?.optString("error").orEmpty()
+                )
+            }.getOrNull()
+        }
+
     /** 扫码配对结果：一次性 pairToken 换回的 apiToken 与规范化后的地址 */
     data class PairInfo(val base: String, val token: String, val name: String)
 
@@ -906,6 +941,8 @@ object FnReaderRemote {
                 "令牌不对或已被重置（FnReader 设置 → 手机接入 → 重置后，App 里要重新填）"
             code == 403 -> "令牌没有访问这个接口的权限（HTTP 403）"
             code == 404 -> "接口不存在：地址里可能带了多余的路径（HTTP 404）"
+            // 4.0.18 起：目录解析下放 worker + 超时冷却，目录没就绪时 /api/m/toc、/api/m/content 返回 409 needToc
+            code == 409 && (lower.contains("needtoc") || lower.contains("目录")) -> needTocText(plain)
             // 2.1.0 起：安装/升级后没在网页确认缓存位置，领任务会一直被 409 挡住
             code == 409 && (lower.contains("needconfirm") || lower.contains("缓存") || lower.contains("setup")) ->
                 "飞牛还没确认缓存保存位置：去网页端「设置 → 缓存目录」点一次确认，App 不用改配置"

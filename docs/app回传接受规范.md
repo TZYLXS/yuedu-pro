@@ -756,3 +756,11 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 广播：换封面成功广播 `{type:"cover",bookUrl,coverUrl,coverVer}`，Web 书架重绘并提示；`GET /api/books` 新增 `coverAt` / `coverSource`
 - 客户端：封面取值 `customCoverUrl` 优先（手动换封面写的就是它），`coverSig` 指纹（本地文件 `size:mtime`、在线地址取 URL）变了才重推；`scheduleCoverPush` 2 秒去抖直推 `/api/m/cover`；已同步过的书不再被「服务端有 /api/covers/ 就跳过」挡住
 - 自测：Pro / A4 编译通过；三包 aapt2 dump badging、apksigner verify 通过
+
+## 42 客户端 4.0.18.1（2026-12-01）：目录 409 needToc 自动重试
+
+- 上游：服务端 `v4.0.18`（tag `93272eb`，2026-12-01T10:36:59Z）——超长单章线性拼接、书源解析全下放 worker（30 秒单任务超时、失效重建）、失败书 10 分钟冷却
+- 契约变更：`/api/m/toc`、`/api/m/content`（书源走 `/api/m/legado/toc`、`/api/m/legado/content`）在目录未就绪时由 `502` 改为 `409` + `{error,needToc:true,retryAfter}`；成功响应结构不变
+- 客户端：`FnReaderRemote.probeToc` 在加载目录失败时直探 `/api/m/toc`；`needTocText` 把 409 needToc 翻成用户能懂的话；`FnReaderAutoSync.handleLoadTocError` 按 `retryAfter`（夹 3–600 秒）自动重试一次，目录已解析好则立即重新加载；`ReadBookViewModel.loadChapterList` 接入
+- 其它契约零变化：`/api/m/cover` 的 `coverVer`、书架/进度、软总线任务类型与超时、鉴权均未改
+- 自测：Pro 关增量编译后 `:app:compileAppDebugKotlin` 通过；A4 `:app:assembleAppRelease` 通过；三包 aapt2 dump badging、apksigner verify 通过

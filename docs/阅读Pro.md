@@ -84,6 +84,12 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.0.18.1（versionCode 4001801）：目录 409 needToc 自动重试
+
+- 上游：服务端 `v4.0.18`（tag `93272eb`，2026-12-01T10:36:59Z）——超长单章线性拼接、书源解析全下放 worker（30 秒单任务超时、卡住即重建）、失败书 10 分钟冷却
+- 契约：`/api/m/toc`、`/api/m/content`（书源走 `/api/m/legado/*`）在目录未就绪时由 `502` 改为 `409` + `{error,needToc:true,retryAfter}`
+- 代码：`FnReaderRemote.probeToc` / `needTocText`；`FnReaderAutoSync.handleLoadTocError`（加载目录失败时探测、按 `retryAfter` 夹 3–600 秒重试、目录已就绪立即重载）；`ReadBookViewModel.loadChapterList` 接入
+- 版本：服务端 `4.0.18` → 客户端 `4.0.18.1` / `4001801`
 ## 4.0.17.1（versionCode 4001701）：手动换封面同步到服务端与 Web
 
 - 上游：服务端 `v4.0.17`（tag `62fc680`，1122 已升级），按本端需求单实现封面版本化
