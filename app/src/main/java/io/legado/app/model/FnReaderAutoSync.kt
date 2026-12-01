@@ -74,6 +74,13 @@ object FnReaderAutoSync {
     private const val KEY_SHELF_SEEN = "fnReaderShelfSeen"
     /** 用户手动删掉的 bookUrl（墓碑），服务端再推也不补回本地 */
     private const val KEY_SHELF_DELETED = "fnReaderShelfDeleted"
+    /**
+     * 4.0.16 §20：服务端书架上消失过的 bookUrl（网页端删的），
+     * 本地还留着但不再回推，避免「删了又被 App 推回去」。
+     */
+    private const val KEY_SHELF_REMOTE_DELETED = "fnReaderShelfRemoteDeleted"
+    /** 一次性放行：用户点了「恢复已删的书」后，下一轮对墓碑里的书带 force:true */
+    private const val KEY_FORCE_RESTORE = "fnReaderForceRestore"
     /** 上次成功回传进度的时间水位，避免每 5 分钟把整库进度再推一遍 */
     private const val KEY_PROGRESS_SYNCED = "fnReaderProgressSyncedMs"
     /** 上次同步成功时本机书源地址快照，用来识别本机删掉的源 */
@@ -155,6 +162,22 @@ object FnReaderAutoSync {
         // 用户又自己加回来的，撤销墓碑
         deleted.removeAll { appDb.bookDao.getBook(it) != null }
         saveSet(KEY_SHELF_DELETED, deleted)
+
+        // 4.0.16 §20：上一轮服务端有、这一轮没有 = 网页端删了。记成远端墓碑，
+        // 本机保留这本书（不删用户数据），但后面 push 阶段不再把它推回去。
+        val seenNow = HashSet<String>()
+        for (i in 0 until shelf.length()) {
+            val u = shelf.optJSONObject(i)?.optString("bookUrl") ?: continue
+            if (u.isNotEmpty()) seenNow.add(u)
+        }
+        val remoteDeleted = loadSet(KEY_SHELF_REMOTE_DELETED)
+        var newlyRemoteDeleted = 0
+        for (u in seenPrev) {
+            if (u.isNotEmpty() && !seenNow.contains(u) && remoteDeleted.add(u)) newlyRemoteDeleted++
+        }
+        // 服务端把书又加回来了，撤销远端墓碑
+        remoteDeleted.removeAll { seenNow.contains(it) }
+        saveSet(KEY_SHELF_REMOTE_DELETED, remoteDeleted)
         var skippedDeleted = 0
         val nameMap = HashMap<String, String>()
         for (b in appDb.bookDao.all) {
@@ -230,11 +253,6 @@ object FnReaderAutoSync {
             }
         }
         // 记住这轮服务端都推了哪些书，下一轮用来判断用户删了哪本
-        val seenNow = HashSet<String>()
-        for (i in 0 until shelf.length()) {
-            val u = shelf.optJSONObject(i)?.optString("bookUrl") ?: continue
-            if (u.isNotEmpty()) seenNow.add(u)
-        }
         saveSet(KEY_SHELF_SEEN, seenNow)
 
         val parts = ArrayList<String>()
@@ -242,6 +260,7 @@ object FnReaderAutoSync {
         if (updated > 0) parts.add("更新 $updated 条进度")
         if (skipped > 0) parts.add("跳过同名 $skipped 本")
         if (skippedDeleted > 0) parts.add("跳过已删 $skippedDeleted 本")
+        if (newlyRemoteDeleted > 0) parts.add("记录远端删除 $newlyRemoteDeleted 本")
         if (dupRemoved > 0) parts.add("清理重复 $dupRemoved 本")
         return if (parts.isEmpty()) "" else "书架：" + parts.joinToString("　")
     }
@@ -287,9 +306,31 @@ object FnReaderAutoSync {
         val toPush = ArrayList<Book>()
         val toProgress = ArrayList<Book>()
         val toCover = ArrayList<Book>()
+        // 4.0.16 §20 本地墓碑：本机删过的（bookUrl）+ 服务端删过的（bookUrl），
+        // 连同这些书的书名一起挡住——同名不同源的副本也不许把书架上已删的书顶回来。
+        val tombUrls = HashSet<String>()
+        tombUrls.addAll(loadSet(KEY_SHELF_DELETED))
+        tombUrls.addAll(loadSet(KEY_SHELF_REMOTE_DELETED))
+        val tombNames = HashSet<String>()
+        for (u in tombUrls) {
+            val b = appDb.bookDao.getBook(u) ?: continue
+            val k = normTitle(b.name)
+            if (k.isNotEmpty()) tombNames.add(k)
+        }
+        // 用户点过「恢复已删的书」：这一轮对墓碑里的书带 force:true，服务端会清墓碑
+        val forceRestore = appCtx.getPrefString(KEY_FORCE_RESTORE, "0") == "1"
+        var tombSkipped = 0
         var skippedName = 0
+        val toRestore = HashSet<String>()
         for (book in picked.values) {
             val key = normTitle(book.name)
+            if (isTombstoned(book, tombUrls, tombNames)) {
+                if (!forceRestore) {
+                    tombSkipped++
+                    continue
+                }
+                toRestore.add(book.bookUrl)
+            }
             if (serverUrls.contains(book.bookUrl)) {
                 toProgress.add(book)
                 if (needsCoverFix(serverCovers[book.bookUrl])) {
@@ -313,6 +354,14 @@ object FnReaderAutoSync {
         var localBooks = 0
         val localShelf = appDb.bookDao.all.filter { isLocalFileBook(it) && it.name.isNotBlank() }
         for (book in localShelf) {
+            if (isTombstoned(book, tombUrls, tombNames)) {
+                // 本地书 4.0.16 起同样受墓碑约束（§20），推上去只会被服务端 skippedDeleted
+                if (!forceRestore) {
+                    tombSkipped++
+                    continue
+                }
+                toRestore.add(book.bookUrl)
+            }
             if (serverUrls.contains(book.bookUrl)) {
                 toProgress.add(book)
             } else {
@@ -328,13 +377,15 @@ object FnReaderAutoSync {
         var pendingLocal = 0
         var coverFixes = 0
         var progressCount = 0
+        var serverSkippedDeleted = 0
         var failed = ""
         if (toPush.isNotEmpty()) {
             runCatching {
-                val r = pushBooks(base, token, toPush)
+                val r = pushBooks(base, token, toPush, toRestore)
                 added = r[0]
                 boundLocal += r[1]
                 pendingLocal += r[2]
+                serverSkippedDeleted += r[3]
             }.onFailure { failed = FnReaderRemote.describeError(it) }
         }
         if (toCover.isNotEmpty()) {
@@ -344,11 +395,17 @@ object FnReaderAutoSync {
         }
         if (toProgress.isNotEmpty()) {
             runCatching {
-                val r = pushProgress(base, token, toProgress)
+                val r = pushProgress(base, token, toProgress, toRestore)
                 progressCount = r[0]
                 boundLocal += r[1]
                 pendingLocal += r[2]
+                serverSkippedDeleted += r[3]
             }.onFailure { if (failed.isEmpty()) failed = FnReaderRemote.describeError(it) }
+        }
+        // 强制恢复走完一轮就收回，避免以后每轮都 force 把墓碑全清掉
+        if (forceRestore && toRestore.isNotEmpty() && failed.isEmpty()) {
+            clearTombstones(toRestore)
+            appCtx.putPrefString(KEY_FORCE_RESTORE, "0")
         }
 
         val parts = ArrayList<String>()
@@ -359,27 +416,46 @@ object FnReaderAutoSync {
         if (coverFixes > 0) parts.add("补封面 $coverFixes 本")
         if (skippedName > 0) parts.add("重名跳过 $skippedName 本")
         if (duplicate > 0) parts.add("本机重复 $duplicate 本")
+        if (tombSkipped > 0) parts.add("已删不回推 $tombSkipped 本")
+        if (serverSkippedDeleted > 0) parts.add("服务端墓碑拦截 $serverSkippedDeleted 本")
         if (failed.isNotEmpty()) parts.add("回传失败：$failed")
         return if (parts.isEmpty()) "" else "推送：" + parts.joinToString("　")
     }
 
-    /** 返回 [added, bound, pending]；bound/pending 自服务端 3.4.1（§17.2.2）起返回，老服务端缺省 0 */
-    private suspend fun pushBooks(base: String, token: String, books: Collection<Book>): IntArray {
+    /**
+     * `POST /api/m/books`。返回 [added, bound, pending, skippedDeleted]。
+     * 4.0.16 §20：localFile/local:// 条目被删除墓碑挡住时响应带 skippedDeleted；
+     * force=true 才会重建并清服务端墓碑。
+     */
+    private suspend fun pushBooks(
+        base: String,
+        token: String,
+        books: Collection<Book>,
+        forceUrls: Set<String> = emptySet()
+    ): IntArray {
         var added = 0
         var bound = 0
         var pending = 0
+        var skippedDeleted = 0
         for (batch in books.chunked(20)) {
             val arr = JSONArray()
             batch.forEach { arr.put(bookJson(it)) }
-            val payload = JSONObject().apply { put("books", arr) }.toString()
-            val r = FnReaderRemote.fetch("POST", "$base/api/m/books", token, payload, 60000)
+            val force = forceUrls.isNotEmpty() && batch.any { forceUrls.contains(it.bookUrl) }
+            val payload = JSONObject().apply {
+                put("books", arr)
+                if (force) put("force", true)
+            }.toString()
+            val r = FnReaderRemote.fetch(
+                "POST", "$base/api/m/books", token, payload, 60000, FnReaderRemote.deviceHeaders
+            )
             if (r.first !in 200..299) throw IllegalStateException(FnReaderRemote.explainCode(r.first, r.second))
             val obj = runCatching { JSONObject(r.second) }.getOrNull()
             added += obj?.optInt("added") ?: 0
             bound += obj?.optInt("bound") ?: 0
             pending += obj?.optInt("pending") ?: 0
+            skippedDeleted += obj?.optInt("skippedDeleted") ?: 0
         }
-        return intArrayOf(added, bound, pending)
+        return intArrayOf(added, bound, pending, skippedDeleted)
     }
 
     /** 清单 §5：独立封面上传接口，data 为 data:image/...;base64, 形式 */
@@ -404,14 +480,23 @@ object FnReaderAutoSync {
         return ok
     }
 
-    /** 只推水位之后变过的进度；成功后把水位推进到本批最大 durChapterTime。返回 [updated, bound, pending] */
-    private suspend fun pushProgress(base: String, token: String, books: Collection<Book>): IntArray {
+    /**
+     * 只推水位之后变过的进度；成功后把水位推进到本批最大 durChapterTime。
+     * 返回 [updated, bound, pending, skippedDeleted]（4.0.16 §20 起响应带 skippedDeleted）。
+     */
+    private suspend fun pushProgress(
+        base: String,
+        token: String,
+        books: Collection<Book>,
+        forceUrls: Set<String> = emptySet()
+    ): IntArray {
         val last = appCtx.getPrefString(KEY_PROGRESS_SYNCED, "0")?.toLongOrNull() ?: 0L
-        val changed = books.filter { it.durChapterTime > last }
-        if (changed.isEmpty()) return intArrayOf(0, 0, 0)
+        val changed = books.filter { it.durChapterTime > last || forceUrls.contains(it.bookUrl) }
+        if (changed.isEmpty()) return intArrayOf(0, 0, 0, 0)
         var updated = 0
         var bound = 0
         var pending = 0
+        var skippedDeleted = 0
         var maxTime = last
         for (batch in changed.chunked(50)) {
             val items = JSONArray()
@@ -430,16 +515,23 @@ object FnReaderAutoSync {
                 })
                 if (book.durChapterTime > maxTime) maxTime = book.durChapterTime
             }
-            val payload = JSONObject().apply { put("items", items) }.toString()
-            val r = FnReaderRemote.fetch("POST", "$base/api/m/progress/batch", token, payload, 60000)
+            val force = forceUrls.isNotEmpty() && batch.any { forceUrls.contains(it.bookUrl) }
+            val payload = JSONObject().apply {
+                put("items", items)
+                if (force) put("force", true)
+            }.toString()
+            val r = FnReaderRemote.fetch(
+                "POST", "$base/api/m/progress/batch", token, payload, 60000, FnReaderRemote.deviceHeaders
+            )
             if (r.first !in 200..299) throw IllegalStateException(FnReaderRemote.explainCode(r.first, r.second))
             val obj = runCatching { JSONObject(r.second) }.getOrNull()
             updated += obj?.optInt("updated", batch.size) ?: batch.size
             bound += obj?.optInt("bound") ?: 0
             pending += obj?.optInt("pending") ?: 0
+            skippedDeleted += obj?.optInt("skippedDeleted") ?: 0
         }
         appCtx.putPrefString(KEY_PROGRESS_SYNCED, maxTime.toString())
-        return intArrayOf(updated, bound, pending)
+        return intArrayOf(updated, bound, pending, skippedDeleted)
     }
 
     private suspend fun bookJson(book: Book): JSONObject {
@@ -525,7 +617,16 @@ object FnReaderAutoSync {
                 delay(2000)
                 val base = serverBase() ?: return@async
                 val token = serverToken() ?: return@async
-                runCatching { pushBooks(base, token, listOf(book)) }
+                // 用户又把这本加回来了 = 明确的恢复动作：带 force 推，并清掉本地墓碑
+                val tombUrls = HashSet<String>()
+                tombUrls.addAll(loadSet(KEY_SHELF_DELETED))
+                tombUrls.addAll(loadSet(KEY_SHELF_REMOTE_DELETED))
+                val tombNames = tombNameSet(tombUrls)
+                val restore = if (isTombstoned(book, tombUrls, tombNames)) setOf(book.bookUrl) else emptySet()
+                runCatching { pushBooks(base, token, listOf(book), restore) }
+                if (restore.isNotEmpty()) {
+                    clearTombstones(restore)
+                }
                 Unit
             }
         }
@@ -547,9 +648,16 @@ object FnReaderAutoSync {
                     put("index", book.durChapterIndex)
                     put("pos", book.durChapterPos)
                     put("title", book.durChapterTitle.orEmpty())
+                    if (isLocalFileBook(book)) {
+                        put("localFile", true)
+                        put("fileName", fileNameOf(book))
+                    }
                 }.toString()
                 val r = runCatching {
-                    FnReaderRemote.fetch("POST", "$base/api/m/progress", token, payload, 30000)
+                    FnReaderRemote.fetch(
+                        "POST", "$base/api/m/progress", token, payload, 30000,
+                        FnReaderRemote.deviceHeaders
+                    )
                 }.getOrNull()
                 if (r != null && r.first in 200..299) {
                     val old = appCtx.getPrefString(KEY_PROGRESS_SYNCED, "0")?.toLongOrNull() ?: 0L
@@ -618,6 +726,59 @@ object FnReaderAutoSync {
 
     private fun normTitle(name: String?): String =
         (name ?: "").replace(Regex("[\\s　《》·]"), "").lowercase()
+
+    // ---------------- 4.0.16 §20 本地墓碑 ----------------
+
+    /** 墓碑 url 对应的书名集合（同名不同源的副本也要挡住） */
+    private fun tombNameSet(urls: Set<String>): Set<String> {
+        val names = HashSet<String>()
+        for (u in urls) {
+            val b = appDb.bookDao.getBook(u) ?: continue
+            val k = normTitle(b.name)
+            if (k.isNotEmpty()) names.add(k)
+        }
+        return names
+    }
+
+    /** bookUrl 在墓碑里，或同名书被判过删除，都算「已删」 */
+    private fun isTombstoned(book: Book, urls: Set<String>, names: Set<String>): Boolean {
+        if (urls.contains(book.bookUrl)) return true
+        val k = normTitle(book.name)
+        return k.isNotEmpty() && names.contains(k)
+    }
+
+    /**
+     * 设置页「同步书架」用：当前墓碑快照（url 集 + 书名集）。
+     * 手动同步默认也尊重墓碑，点「恢复已删的书」才会带 force 重推。
+     */
+    fun tombstoneSnapshot(): Pair<Set<String>, Set<String>> {
+        val urls = HashSet<String>()
+        urls.addAll(loadSet(KEY_SHELF_DELETED))
+        urls.addAll(loadSet(KEY_SHELF_REMOTE_DELETED))
+        return urls to tombNameSet(urls)
+    }
+
+    fun isTombstoned(book: Book, snapshot: Pair<Set<String>, Set<String>>): Boolean =
+        isTombstoned(book, snapshot.first, snapshot.second)
+
+    fun tombstoneCount(): Int =
+        loadSet(KEY_SHELF_DELETED).size + loadSet(KEY_SHELF_REMOTE_DELETED).size
+
+    /** 清掉指定书的墓碑（用户又加回来 / force 恢复成功后） */
+    fun clearTombstones(urls: Collection<String>) {
+        if (urls.isEmpty()) return
+        val gone = urls.toHashSet()
+        for (key in arrayOf(KEY_SHELF_DELETED, KEY_SHELF_REMOTE_DELETED)) {
+            val set = loadSet(key)
+            if (set.removeAll(gone)) saveSet(key, set)
+        }
+    }
+
+    /** 「恢复已删的书」：清空全部墓碑，下一轮同步按 force 重推 */
+    fun clearAllTombstones() {
+        saveSet(KEY_SHELF_DELETED, HashSet())
+        saveSet(KEY_SHELF_REMOTE_DELETED, HashSet())
+    }
 
     // ---------------- ⑨ 书源双向同步 ----------------
 

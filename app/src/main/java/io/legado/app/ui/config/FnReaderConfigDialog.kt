@@ -217,8 +217,11 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         }
 
         section("同步")
-        row("同步书架", "把本机书架、阅读进度与封面推送到飞牛", "新书自动建，重名跳过") {
+        row("同步书架", "把本机书架、阅读进度与封面推送到飞牛", "新书自动建，重名跳过，删过的不回推") {
             runAction("同步书架") { uploadProgress() }
+        }
+        row("恢复已删的书", "清空本机墓碑，按 force 重推一次", "4.0.16：服务端墓碑一并清除，本机书不受影响") {
+            restoreDeletedBooks()
         }
         row("立即同步", "书源双向同步 + 缓存上传", "结果同时写入同步记录") {
             runAction("立即同步") { syncNow() }
@@ -1011,9 +1014,24 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
      * - 本机自己被多个源收录的同名书也只留一本
      * - 封面：在线封面给 coverUrl；本机缓存的封面图转 base64 走 coverData，NAS 落盘到 covers/
      */
-    private fun uploadProgress() {
+    /**
+     * 4.0.16 §20：清空本机墓碑（本机删过的 + 飞牛删过的），并按 force:true 重推一次。
+     * 服务端收到 force 会连同自己的删除墓碑一起清掉，书才会重新出现在书架上。
+     */
+    private fun restoreDeletedBooks() {
+        val n = FnReaderAutoSync.tombstoneCount()
+        if (n <= 0) {
+            toastOnUi("本机没有已删记录，不需要恢复")
+            return
+        }
+        FnReaderAutoSync.clearAllTombstones()
+        toastOnUi("已清空 $n 条删除记录，按 force 重推中…")
+        uploadProgress(restoreDeleted = true)
+    }
+
+    private fun uploadProgress(restoreDeleted: Boolean = false) {
         val base = requireServerAndToken() ?: return
-        setStatus("全部同步中…（先比对飞牛书架）")
+        setStatus(if (restoreDeleted) "强制恢复中…（墓碑已清空）" else "全部同步中…（先比对飞牛书架）")
         execute {
             val (code, body) = request("GET", syncApi(base), token(), null)
             if (code !in 200..299) throw IllegalStateException("读取飞牛书架失败：${explain(body)}")
@@ -1065,9 +1083,20 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
 
             val toPush = ArrayList<Book>()
             val toProgress = ArrayList<Book>()
+            val forceUrls = HashSet<String>()
+            var tombSkipped = 0
+            // 4.0.16 §20：本机删过 / 飞牛删过的书默认不回推；只有点「恢复已删的书」才 force 重推
+            val tomb = FnReaderAutoSync.tombstoneSnapshot()
             var skipped = 0
             var coverFix = 0
             for ((key, book) in picked) {
+                if (FnReaderAutoSync.isTombstoned(book, tomb)) {
+                    if (!restoreDeleted) {
+                        tombSkipped++
+                        continue
+                    }
+                    forceUrls.add(book.bookUrl)
+                }
                 when {
                     shelfUrls.contains(book.bookUrl) -> {
                         toProgress.add(book)
@@ -1090,16 +1119,22 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             val coverData = fetchCoverData(toPush)
             var added = 0
             var shelfTotal = shelf.length()
+            var serverSkippedDeleted = 0
             if (toPush.isNotEmpty()) {
                 // 文档 14.5：单批 ≤ 20 本；带 base64 封面时请求体会变大，更该分批
                 for (batch in toPush.chunked(PUSH_BATCH)) {
                     val arr = JSONArray()
                     batch.forEach { arr.put(pushJson(it, sourceIndex, coverData[it.bookUrl])) }
-                    val payload = JSONObject().apply { put("books", arr) }.toString()
+                    val force = batch.any { forceUrls.contains(it.bookUrl) }
+                    val payload = JSONObject().apply {
+                        put("books", arr)
+                        if (force) put("force", true)
+                    }.toString()
                     val push = request("POST", "$base/api/m/books", token(), payload)
                     if (push.first !in 200..299) throw IllegalStateException("推书失败：${explain(push.second)}")
                     val obj = runCatching { JSONObject(push.second) }.getOrNull()
                     added += obj?.optInt("added") ?: 0
+                    serverSkippedDeleted += obj?.optInt("skippedDeleted") ?: 0
                     shelfTotal = obj?.optInt("total") ?: (shelf.length() + added)
                 }
             }
@@ -1122,11 +1157,15 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                     "POST",
                     "$base/api/m/progress/batch",
                     token(),
-                    JSONObject().apply { put("items", items) }.toString()
+                    JSONObject().apply {
+                        put("items", items)
+                        if (forceUrls.isNotEmpty()) put("force", true)
+                    }.toString()
                 )
                 if (pr.first !in 200..299) throw IllegalStateException("回传进度失败：${explain(pr.second)}")
                 val obj = runCatching { JSONObject(pr.second) }.getOrNull()
                 progressUpdated = obj?.optInt("updated") ?: items.length()
+                serverSkippedDeleted += obj?.optInt("skippedDeleted") ?: 0
                 // 规范 9：item 里没带 name 且书不存在时会在 missing 里返回 bookUrl；这里兜底补推一次
                 val missing = obj?.optJSONArray("missing") ?: JSONArray()
                 if (missing.length() > 0) {
@@ -1149,11 +1188,15 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                             val addNow = pr2?.optInt("added") ?: 0
                             added += addNow
                             shelfTotal += addNow
+                            serverSkippedDeleted += pr2?.optInt("skippedDeleted") ?: 0
                             refilled += batch.size
                         }
                     }
                 }
             }
+
+            // 强制恢复成功后清掉这批书的本地墓碑，下一轮不再挡
+            if (forceUrls.isNotEmpty()) FnReaderAutoSync.clearTombstones(forceUrls)
 
             buildString {
                 append("全部同步完成：新增 $added 本　更新 $progressUpdated 条进度")
@@ -1163,6 +1206,8 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                 if (localDup > 0) append("　本机重复 $localDup 本")
                 if (badUrl > 0) append("　非详情页跳过 $badUrl 本")
                 if (noOrigin > 0) append("　无匹配书源 $noOrigin 本")
+                if (tombSkipped > 0) append("　已删未回推 $tombSkipped 本")
+                if (serverSkippedDeleted > 0) append("　服务端墓碑拦截 $serverSkippedDeleted 本")
                 append("\n飞牛书架共 $shelfTotal 本（已发送 ${toProgress.size} 本进度，origin=bookSourceUrl）")
             }
         }.onSuccess { summary ->
@@ -1892,6 +1937,8 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             conn.readTimeout = readTimeoutMs
             conn.setRequestProperty("X-Api-Token", token)
             conn.setRequestProperty("Accept", "application/json")
+            // 4.0.16 §20：书架/进度上报按 x-device-id 记 addedBy，缺省会被记成 unknown
+            conn.setRequestProperty("X-Device-Id", io.legado.app.constant.AppConst.androidId)
             if (jsonBody != null) {
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")

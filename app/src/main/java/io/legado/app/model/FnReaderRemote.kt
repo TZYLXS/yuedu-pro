@@ -804,9 +804,18 @@ object FnReaderRemote {
         url: String,
         token: String,
         jsonBody: String? = null,
-        readTimeoutMs: Int = 30000
+        readTimeoutMs: Int = 30000,
+        headers: Map<String, String>? = null
     ): Pair<Int, String> = withContext(Dispatchers.IO) {
-        request(method, url, token, jsonBody, readTimeoutMs)
+        request(method, url, token, jsonBody, readTimeoutMs, headers)
+    }
+
+    /**
+     * 4.0.16 §20：书架与进度上报会按 `x-device-id` 记录 addedBy（缺省 unknown）。
+     * 统一走这里，免得每个调用点各写一份。
+     */
+    val deviceHeaders: Map<String, String> by lazy {
+        mapOf("X-Device-Id" to io.legado.app.constant.AppConst.androidId)
     }
 
     /** 把 HTTP 状态码翻成人话，供自动同步的失败提示复用 */
@@ -859,7 +868,8 @@ object FnReaderRemote {
         url: String,
         token: String,
         jsonBody: String?,
-        readTimeoutMs: Int
+        readTimeoutMs: Int,
+        headers: Map<String, String>? = null
     ): Pair<Int, String> {
         var conn: HttpURLConnection? = null
         try {
@@ -869,6 +879,7 @@ object FnReaderRemote {
             conn.readTimeout = readTimeoutMs
             if (token.isNotEmpty()) conn.setRequestProperty("X-Api-Token", token)
             conn.setRequestProperty("Accept", "application/json")
+            headers?.forEach { (k, v) -> if (v.isNotEmpty()) conn.setRequestProperty(k, v) }
             if (jsonBody != null) {
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")

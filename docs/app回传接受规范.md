@@ -739,3 +739,12 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 客户端改动：无代码改动，仅版号与 md 同步；`4.0.10.1` 的 `FnReaderNb` 本地转 md 保持
 - 版本：服务端 `4.0.15` → 客户端 `4.0.15.1` / `4001501`
 - 三包校验：`aapt2 badging` 应为 `versionCode=4001501` `versionName=4.0.15.1`，无 debuggable；包内 `assets/updateLog.md` 首条为 `**2026/11/30（4.0.15.1）**`
+
+## 40 客户端 4.0.16.1（2026-12-01）：本地墓碑双向同步与 addedBy
+
+- 上游：`v4.0.16`（`4e37042e`）与 `docs/APP同步接口.md` §20
+- `/api/m/books`：`localFile=true` / `local://` 条目受删除墓碑约束，响应 `skippedDeleted`；恢复用 `force:true`
+- `/api/m/progress/batch`：新建本地书同样受墓碑约束，响应新增 `skippedDeleted`
+- 客户端行为：自动同步（5 分钟一轮）永不回推墓碑书；手动「同步书架」同样守墓碑；「恢复已删的书」清墓碑后 force 重推
+- 请求头：`/api/m/books`、`/api/m/progress/batch`、`/api/m/progress` 均带 `X-Device-Id`
+- 自测：Pro / A4 编译通过；三包 aapt2 dump badging、apksigner verify 通过
