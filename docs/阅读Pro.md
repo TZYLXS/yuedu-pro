@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4002001`（当前 4.0.20.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4002401`（当前 4.0.24.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -84,6 +84,14 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.0.24.1（versionCode 4002401）：仅同步服务端版本（4.0.21–4.0.24，客户端无改动）
+
+- 版本：服务端 `4.0.24` → 客户端 `4.0.24.1` / `4002401`（两仓共用，`D:\iot\VERSION` 同值）
+- 上游：`v4.0.24`（Latest，`d9fbf12`，2026-12-01T19:44:55Z）`release(v4.0.24): 4.0.24 加书即预热目录`，文档提交 `b40b793`；中间连发 `v4.0.21`（`ff01181`）、`v4.0.22`（`bcf7c84`）、`v4.0.23`（`b3fe322`）
+- 服务端变化：4.0.21 的 P0/P1/P2（更新包白名单与自动安装默认关闭、SSRF、请求池与预取限流、目录 SWR + `tocAt`、段落级进度、失败重试、目录分页、键盘翻页、`POST /api/cache/book` 按书清缓存、`/api/image` 代理、登录令牌 timing-safe + IP 限流、进度改存 `progress.json` 5 秒合批原子写）；4.0.22 修 `/api/health` 崩溃；4.0.23 网页书架「发起 TOC（大屏/客户端）」经 `POST /api/toc/remote` 下发 `toc` 任务；4.0.24 新建书自动预热目录（30s/90s/300s 退避，`local://`/`ebook://` 跳过）
+- 契约核对：`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 与 4.0.20 逐行一致；`/api/m/books` 与 `/api/m/progress/batch` 响应字段未变，只是服务端内部改写入 `progress.json` 并预热目录；`/api/toc` 的 `tocAt`/`stale` 只影响 Web 端
+- 代码：**无改动**。`FnReaderBridgeService` 已有 `toc` 任务（18s 超时、独立双线程队列）可直接接住 4.0.23/4.0.24 下发的目录任务；封面契约与 `409 needToc` 沿用 4.0.20.1 / 4.0.18.1
+- 自检：badging（`io.legado.pro`、4002401、4.0.24.1、arm64-v8a / armeabi-v7a）、签名、无 debuggable、包内日志首条均通过
 ## 4.0.20.1（versionCode 4002001）：跟进 4.0.20 封面契约（绝对 coverUrl + 封面接口加固）
 
 - 版本：服务端 `4.0.20` → 客户端 `4.0.20.1` / `4002001`（两仓共用，`D:\iot\VERSION` 同值）

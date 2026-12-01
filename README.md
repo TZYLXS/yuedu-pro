@@ -14,8 +14,8 @@
 
 | 产物 | 适用设备 | 说明 |
 | --- | --- | --- |
-| `yuedu_pro_app_4.0.20.1-arm64.apk` | 2017 年后的手机 / 平板 / 电视盒子（绝大多数） | arm64-v8a，64 位原生库 |
-| `yuedu_pro_app_4.0.20.1-armv7.apk` | 老一些的 32 位设备、部分低端盒子 | armeabi-v7a，兼容性优先 |
+| `yuedu_pro_app_4.0.24.1-arm64.apk` | 2017 年后的手机 / 平板 / 电视盒子（绝大多数） | arm64-v8a，64 位原生库 |
+| `yuedu_pro_app_4.0.24.1-armv7.apk` | 老一些的 32 位设备、部分低端盒子 | armeabi-v7a，兼容性优先 |
 
 不确定选哪个：先装 arm64，闪退或提示「应用未安装」再换 armv7。
 两者 Java 侧完全一致，只差 APK 里打包的原生库（.so）。
@@ -28,7 +28,7 @@
 | --- | --- |
 | 包名 / 应用名 | `io.legado.pro` / 阅读Pro |
 | minSdk / targetSdk | 24 / 33 |
-| versionCode | 4002001（4.0.20.1） |
+| versionCode | 4002401（4.0.24.1） |
 | 签名 | v1 (JAR) + v2 都在包里。`jarsigner -verify` 对 v1 报「jar 已验证」；`apksigner` 在 minSdk ≥ 24 时只校验 v2，会把 v1 显示成 false |
 | 依赖底座 | Legado `3.23.110211` |
 
@@ -191,7 +191,7 @@
 | targetSdk | 33 | 30 |
 | 4.4 兼容补丁 | 保留但不再触发（TLS1.2 兜底、TTS 三参、PFD 回退等） | 全局生效 |
 
-两者可以同时装在一台设备上，书源与书架各自独立。两仓共用版本号（当前 4.0.20.1 / 4002001，按服务端 4.0.20 对齐；本版跟进封面契约：`/api/m/sync?full=1` 的 `coverUrl` 改绝对地址，客户端 `absCover()` 兼容绝对/相对两种形态并纠正本地历史相对地址；封面接口新增 `413 too-large`（8 MB）、`400 cover-mime`（按魔数只收 png/jpeg/webp/gif）、`400 book-not-found` 三条错误码提示；`/api/m/toc`、`/api/m/content` 未变，`409 needToc` 目录保护沿用 4.0.18.1；4.0.18.1 已落地的目录解析保护：`/api/m/toc`、`/api/m/content` 在目录未就绪时返回 `409` + `needToc`/`retryAfter`，客户端打开飞牛书加载目录失败时按 `retryAfter` 自动重试，不再只弹「加载目录失败」；4.0.17.1 已跟进 4.0.16 墓碑与 `x-device-id`、4.0.17 的 `coverVer`）。
+两者可以同时装在一台设备上，书源与书架各自独立。两仓共用版本号（当前 4.0.24.1 / 4002401，按服务端 4.0.24 对齐）。本版仅同步服务端版本，无客户端代码改动：4.0.21 一批 P0/P1/P2（更新包白名单与自动安装默认关闭、SSRF 与请求池限流、目录 SWR 与 `tocAt`、段落进度改存 `progress.json`、失败重试、目录分页、键盘翻页、按书清缓存、外链图片走 `/api/image` 代理、登录令牌 timing-safe 比较 + 失败限流）全部在服务端与网页端；4.0.22 修 `/api/health` 崩溃；4.0.23 网页书架「发起 TOC（大屏/客户端）」下发 `toc` 任务；4.0.24 加书即预热目录（`/api/m/books`、`/api/m/progress/batch` 新建书时自动派 `toc` 任务，失败按 30s/90s/300s 退避）。逐行比对 `/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 两版实现完全一致；`/api/m/books`、`/api/m/progress/batch` 仅服务端内部改写入 `progress.json` 并预热目录，响应字段 `{ok, added, updated, bound, pending, skippedDeleted, total}` 与 `{ok, updated, bound, pending, skippedDeleted, total, missing}` 未变；客户端 `toc` 任务已支持（18s 超时、独立双线程队列），无需改动。封面契约（`absCover()`、`413 too-large`、`400 cover-mime`、`400 book-not-found`）沿用 4.0.20.1，`409 needToc` 目录保护沿用 4.0.18.1。
 
 ## 构建
 

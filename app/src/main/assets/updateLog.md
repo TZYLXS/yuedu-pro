@@ -12,6 +12,14 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/02（4.0.24.1）**
+
+* 跟进 FnReader `v4.0.24`（Latest，tag/commit `d9fbf12`，`release(v4.0.24): 4.0.24 加书即预热目录`；文档提交 `b40b793`）。自上一版 `v4.0.20` 以来上游连续发了 4.0.21 / 4.0.22 / 4.0.23 / 4.0.24 四个版本。
+* 本版仅同步服务端版本，无客户端代码改动。
+* 服务端变化：4.0.21 一批 P0/P1/P2（更新包白名单与自动安装默认关闭、SSRF 校验、请求池与预取限流、目录 SWR 与 `tocAt`、段落级进度、失败重试、目录分页、键盘翻页、`POST /api/cache/book` 按书清缓存、外链图片走 `/api/image` 代理、登录令牌 timing-safe 比较 + IP 失败限流 429、进度改存 `progress.json` 5 秒合批原子写）；4.0.22 修 `/api/health` 崩溃；4.0.23 网页书架「更多 → 发起 TOC（大屏/客户端）」经 `POST /api/toc/remote` 下发 `toc` 任务；4.0.24 加书即预热目录（`POST /api/m/books`、`POST /api/books`、`POST /api/m/progress/batch` 新建书时自动派 `toc` 任务，30s/90s/300s 退避重试，`local://`/`ebook://` 跳过）。
+* 契约核对：`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 与 4.0.20 逐行比对完全一致；`/api/m/books` 响应仍为 `{ok,added,updated,bound,pending,skippedDeleted,total}`、`/api/m/progress/batch` 仍为 `{ok,updated,bound,pending,skippedDeleted,total,missing}`，只是服务端内部把进度写进 `progress.json` 并对新建书预热目录；`/api/toc` 新增的 `tocAt`/`stale` 只作用于 Web 端，APK 走 `/api/m/toc` 不受影响。
+* 客户端核对：`FnReaderBridgeService` 已通告并处理 `toc` 任务（超时 18s、独立两条线程的 `tocQueue`），4.0.23/4.0.24 下发或预热的目录任务可直接接住，无需改代码；封面契约（`absCover()`、`413 too-large`、`400 cover-mime`、`400 book-not-found`）沿用 4.0.20.1，`409 needToc` 目录保护沿用 4.0.18.1。
+* 实测结论：三包 `aapt2 badging` 均 `4002401 / 4.0.24.1`，包名与 ABI 正确，`apksigner` 证书一致，manifest 无 debuggable，包内 `updateLog.md` 首条为本版；客户端未新增任何网络请求与协议字段，A4 自有差异全部保留。
 **2026/12/01（4.0.20.1）**
 
 * 跟进 FnReader `v4.0.20`（commit `0552310`，`release(v4.0.20): cover hardening + sync absolute cover`）。

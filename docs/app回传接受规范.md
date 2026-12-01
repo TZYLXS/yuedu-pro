@@ -776,3 +776,10 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 上游：FnReader `v4.0.20`（`0552310`），`/api/m/sync?full=1` 的 `shelf[].coverUrl` 改为绝对地址（响应另带 `base`）；封面接口 `coverVer` 只收 0..2^53-1、JSON/二进制两条路径均限 8 MB（`413 too-large`）、按魔数只收 png/jpeg/webp/gif（`400 cover-mime`）、`bookUrl` 不在书架 `400 book-not-found` 不落盘、只删本书旧封面、`/api/covers` 加 `nosniff`
 - 客户端（Pro+A4）：`FnReaderAutoSync.absCover()` 归一封面地址（绝对透传 / 相对补 `serverBase`）+ 纠正本地历史相对地址；`FnReaderRemote.explain()` 补 413/400 三条封面错误码提示
 - 验收要点：服务端书架导入的书封面能直接显示（不再被误判缺封面反复补推）；>8 MB 图、svg/html 伪图、不在书架的书换封面时 App 回传结果给出对应中文原因；`/api/m/toc`、`/api/m/content`、`/api/m/progress`、`/api/m/books` 行为与 4.0.19 一致，`409 needToc` 重试不变
+## 45 客户端 4.0.24.1（2026-12-02）：仅同步服务端版本（4.0.21–4.0.24 连续四版，客户端无改动）
+
+- 上游：FnReader `v4.0.24`（Latest，`d9fbf12`，2026-12-01T19:44:55Z）与文档提交 `b40b793`；中间 `v4.0.21`（`ff01181`）、`v4.0.22`（`bcf7c84`）、`v4.0.23`（`b3fe322`）
+- 服务端变化：4.0.21 的 P0/P1/P2（更新包白名单与自动安装默认关闭、SSRF、请求池与预取限流、目录 SWR + `tocAt`、段落级进度、失败重试、目录分页、键盘翻页、`POST /api/cache/book`、`/api/image` 代理、登录令牌 timing-safe + IP 限流、进度改存 `progress.json`）；4.0.22 修 `/api/health` 崩溃；4.0.23 书架发起 TOC（`POST /api/toc/remote` 下发 `toc` 任务）；4.0.24 加书即预热目录
+- 契约核对：`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 与 4.0.20 逐行一致；`/api/m/books` 仍返回 `{ok,added,updated,bound,pending,skippedDeleted,total}`，`/api/m/progress/batch` 仍返回 `{ok,updated,bound,pending,skippedDeleted,total,missing}`，仅服务端内部改写 `progress.json` 并对新建书预热目录；`/api/toc` 的 `tocAt`/`stale` 只影响 Web 端
+- 回传口径：无新增字段与任务类型；客户端 `toc` 任务（18s 超时、独立双线程队列）可直接接住 4.0.23/4.0.24 下发与预热的目录任务；`content` 仍整章回传，不带 `p0`/`pn`
+- 客户端：零改动，仅版号 4.0.24.1 / `4002401`；封面契约与 `409 needToc` 重试沿用 4.0.20.1 / 4.0.18.1
