@@ -12,6 +12,12 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/01（4.0.20.1）**
+
+* 跟进 FnReader `v4.0.20`（commit `0552310`，`release(v4.0.20): cover hardening + sync absolute cover`）。
+* 服务端契约变化：`/api/m/sync?full=1` 的 `shelf[].coverUrl` 改成**绝对地址**（服务端按请求 Host 拼 directBase，与 `/api/books` 一致）；封面接口加固——`coverVer` 只收 0..2^53-1 的安全整数、JSON 与二进制两条路径都限 8 MB（超限 `413 too-large`）、按魔数只收 png/jpeg/webp/gif（否则 `400 cover-mime`）、`bookUrl` 不在书架返回 `400 book-not-found` 且不落盘、只删本书旧封面、`/api/covers` 响应加 `nosniff`；`/api/m/toc`、`/api/m/content`、`/api/m/progress` 等路径与字段未变。
+* 客户端改动（Pro+A4 同构）：`FnReaderAutoSync` 新增 `absCover()`，同步书架时把 `coverUrl` 统一成绝对地址（4.0.20 直接透传，老服务端给的相对 `/api/covers/...` 自动补 base），并顺带把本机历史遗留的相对封面地址修成绝对，封面才真正能加载出来；`FnReaderRemote.explain()` 增加 4.0.20 三个新错误码的提示（8 MB 超限、封面格式按魔数校验、书不在书架）。
+* 实测结论：封面 URL 绝对化后，服务端书架导入的书不再被当成「缺封面」反复补推；413/400 三类失败在 App 回传结果里能直接看到原因。A4 自有差异（`/app/legado-web`、`/app/` 判定、`serverBase` path 分支、negativeButton 文案）全部保留。
 **2026/12/01（4.0.19.1）**
 
 - 本版仅同步服务端版本，无客户端代码改动

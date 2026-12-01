@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4001901`（当前 4.0.19.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4002001`（当前 4.0.20.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -84,6 +84,14 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.0.20.1（versionCode 4002001）：跟进 4.0.20 封面契约（绝对 coverUrl + 封面接口加固）
+
+- 版本：服务端 `4.0.20` → 客户端 `4.0.20.1` / `4002001`（两仓共用，`D:\iot\VERSION` 同值）
+- 上游：`v4.0.20`（`0552310`，2026-12-01T14:29:04Z），`release(v4.0.20): cover hardening + sync absolute cover`；改 `server.js` +46/−18、`sync.js` 重写 89/−82、`web/index.html`、`manifest` 与 `docs/APP同步接口.md`、`docs/API接口清单.md`、`docs/4.0.X更新与客户端适配清单.md`、`README.md`
+- 契约变化：`/api/m/sync?full=1` 的 `shelf[].coverUrl` 变绝对地址（按请求 Host 拼 directBase，与 `/api/books` 一致），响应另带 `base`；封面接口：`coverVer` 只收 0..2^53-1、JSON 与二进制两条路径都限 8 MB（`413 too-large`）、按魔数只收 png/jpeg/webp/gif（`400 cover-mime`）、`bookUrl` 不在书架 `400 book-not-found` 不落盘、只删本书旧封面（`coverFiles` 留最近 20）、`/api/covers` 响应加 `nosniff`
+- 代码：`FnReaderAutoSync.absCover()` 在同步书架时把 `coverUrl` 归一为绝对（4.0.20 直接透传，老服务端相对 `/api/covers/...` 补 `serverBase`），并纠正本地历史相对地址后落库；`FnReaderRemote.explain()` 增加 413/400 三条封面错误码提示
+- 影响：服务端书架导入的书封面终于能被图片加载器直接取到，不再被当成「缺封面」反复补推；`/api/m/toc`、`/api/m/content`、`/api/m/progress`、`/api/m/books` 未变，4.0.18.1 的 `409 needToc` 自动重试继续有效
+- 自检：三包 badging / 签名 / 无 debuggable / 包内日志首条均通过，版号与两仓、`D:\iot\VERSION` 一致
 ## 4.0.19.1（versionCode 4001901）：仅同步服务端版本（4.0.19 单章分段 p0/pn）
 
 - 版本：服务端 `4.0.19` → 客户端 `4.0.19.1` / `4001901`（两仓共用，`D:\iot\VERSION` 同值）

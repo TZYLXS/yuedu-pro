@@ -946,6 +946,13 @@ object FnReaderRemote {
             // 2.1.0 起：安装/升级后没在网页确认缓存位置，领任务会一直被 409 挡住
             code == 409 && (lower.contains("needconfirm") || lower.contains("缓存") || lower.contains("setup")) ->
                 "飞牛还没确认缓存保存位置：去网页端「设置 → 缓存目录」点一次确认，App 不用改配置"
+            // 4.0.20 封面接口加固：JSON/二进制两条路径都限 8MB，按魔数只收 png/jpeg/webp/gif，书不在书架不落盘
+            code == 413 && (lower.contains("too-large") || lower.contains("8mb") || lower.contains("封面超过")) ->
+                "封面超过 8MB（服务端 4.0.20 起 JSON 与二进制两条路径都限 8MB）：换张更小的图再传"
+            code == 400 && lower.contains("cover-mime") ->
+                "封面格式不支持：服务端按魔数只收 png / jpeg / webp / gif，转成这四种再传"
+            code == 400 && lower.contains("book-not-found") ->
+                "这本书不在服务端书架：先让书架同步把这本推上去，再换封面"
             plain.isEmpty() -> "服务端没有返回内容（HTTP $code）"
             plain.startsWith("<") -> "地址返回的是网页，不是手机接口"
             code >= 500 -> "服务端出错（HTTP $code）${plain.take(60)}"

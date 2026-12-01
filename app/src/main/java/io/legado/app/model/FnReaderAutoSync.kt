@@ -234,7 +234,7 @@ object FnReaderAutoSync {
                 book.name = s.optString("name")
                 book.author = s.optString("author")
                 book.kind = s.optString("kind").ifEmpty { null }
-                book.coverUrl = s.optString("coverUrl").ifEmpty { null }
+                book.coverUrl = absCover(s.optString("coverUrl")).ifEmpty { null }
                 book.intro = s.optString("intro").ifEmpty { null }
                 book.latestChapterTitle = s.optString("lastChapter").ifEmpty { null }
                 book.totalChapterNum = s.optInt("totalChapterNum", 0)
@@ -250,6 +250,15 @@ object FnReaderAutoSync {
             }
             val p = remoteProgress[url]
             val remoteTime = maxOf(shelfTime, p?.optLong("time", 0L) ?: 0L)
+            // 老服务端（4.0.19 及更早）给的是相对 /api/covers/...，本机存的也是相对地址、封面加载不出来；
+            // 4.0.20 改回绝对地址后这里顺带把历史数据修一次
+            if (local.coverUrl.orEmpty().startsWith("/api/covers/")) {
+                val abs = absCover(local.coverUrl.orEmpty())
+                if (abs.isNotEmpty() && abs != local.coverUrl) {
+                    local.coverUrl = abs
+                    local.save()
+                }
+            }
             if (remoteTime > local.durChapterTime) {
                 local.durChapterIndex = p?.optInt("index", local.durChapterIndex) ?: s.optInt("durChapterIndex", local.durChapterIndex)
                 local.durChapterPos = p?.optInt("pos", local.durChapterPos) ?: s.optInt("durChapterPos", local.durChapterPos)
@@ -603,6 +612,18 @@ object FnReaderAutoSync {
         val path = book.bookUrl.removePrefix("file://").removePrefix("file:")
         val name = path.substringAfterLast('/').trim()
         return if (name.isNotEmpty()) name else book.name
+    }
+
+    /**
+     * 4.0.20 起 `/api/m/sync?full=1` 的 coverUrl 是绝对地址（服务端按请求 Host 拼 directBase）；
+     * 老服务端仍给相对 `/api/covers/<file>`，这里统一补成绝对，封面才能被图片加载器直接取到。
+     */
+    private fun absCover(raw: String): String {
+        val v = raw.trim()
+        if (v.isEmpty()) return ""
+        if (!v.startsWith("/api/covers/")) return v
+        val base = serverBase().orEmpty()
+        return if (base.isEmpty()) v else base + v
     }
 
     private fun needsCoverFix(serverCover: String?): Boolean =

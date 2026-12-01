@@ -771,3 +771,8 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 契约：`/api/content` 新增可选 `p0`/`pn`（默认 800 段或约 12 万字），响应补 `paraTotal`/`paraStart`/`paraCount`/`hasMore`/`nextPara`；不传即老行为
 - 客户端：`/api/m/toc`、`/api/m/content`、`/api/m/legado/*`、`/api/m/refreshToc` 未变，`409` + `{needToc,retryAfter}` 语义不变；App 代码零改动，仅版号 4.0.19.1 / `4001901`
 - 回传口径：无新增字段或任务类型；客户端 `content` 任务仍整章回传，不加 `p0`/`pn`
+## 44 客户端 4.0.20.1（2026-12-01）：封面契约跟进
+
+- 上游：FnReader `v4.0.20`（`0552310`），`/api/m/sync?full=1` 的 `shelf[].coverUrl` 改为绝对地址（响应另带 `base`）；封面接口 `coverVer` 只收 0..2^53-1、JSON/二进制两条路径均限 8 MB（`413 too-large`）、按魔数只收 png/jpeg/webp/gif（`400 cover-mime`）、`bookUrl` 不在书架 `400 book-not-found` 不落盘、只删本书旧封面、`/api/covers` 加 `nosniff`
+- 客户端（Pro+A4）：`FnReaderAutoSync.absCover()` 归一封面地址（绝对透传 / 相对补 `serverBase`）+ 纠正本地历史相对地址；`FnReaderRemote.explain()` 补 413/400 三条封面错误码提示
+- 验收要点：服务端书架导入的书封面能直接显示（不再被误判缺封面反复补推）；>8 MB 图、svg/html 伪图、不在书架的书换封面时 App 回传结果给出对应中文原因；`/api/m/toc`、`/api/m/content`、`/api/m/progress`、`/api/m/books` 行为与 4.0.19 一致，`409 needToc` 重试不变
