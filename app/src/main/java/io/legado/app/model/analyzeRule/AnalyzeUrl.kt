@@ -634,6 +634,10 @@ class AnalyzeUrl(
      */
     fun getGlideUrl(): GlideUrl {
         setCookie()
+        // 豆瓣图床（img*.doubanio.com）有防盗链，缺 Referer 会返回 418
+        if (url.contains("doubanio.com") && headerMap.keys.none { it.equals("referer", true) }) {
+            headerMap["Referer"] = "https://book.douban.com/"
+        }
         return GlideUrl(url, GlideHeaders(headerMap))
     }
 

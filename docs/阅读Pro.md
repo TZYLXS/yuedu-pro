@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4002402`（当前 4.0.24.2），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4002501`（当前 4.0.25.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -84,6 +84,15 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.0.25.1（versionCode 4002501）：跟随 FnReader 4.0.25 鉴权收紧，并收口封面源迁到豆瓣
+
+- 版本：服务端 `4.0.25` → 客户端 `4.0.25.1` / `4002501`（两仓共用，`D:\iot\VERSION` 同值）
+- 上游：main `218bdcd → 3a5c126`，新增 `5509d82 release(v4.0.25): 阅读Pro title, CSP, token query restriction`（空提交，仅打 tag `v4.0.25`）与 `3a5c126 docs: 4.0.25 title/security/libatomic`；代码树对比仅 `docs/API接口清单.md` 变化（+7/−1）
+- 服务端变化：`?token=` 查询串令牌限定为仅 `/api/m/*` 旧客户端过渡；静态页面响应新增 `Content-Security-Policy: frame-ancestors 'self'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: same-origin`；令牌不再出现在网页与配置接口查询串
+- 契约核对：`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 未变；`/api/m/*` 路径与参数、回传字段、超时、错误码未变
+- 联网层：未改。`FnReaderRemote` 全部请求走 `X-Api-Token` 头，仅 `FnReaderConfigDialog` 的 `/api/m/sources.json`、`/api/m/booksource` 用 `?token=`，属文档保留的过渡通道，与 4.0.25 收紧兼容
+- 封面源迁移（本版一并收口）：优书网 `api.yousuu.com` 封面搜索停用 → 默认 `coverRule.json` 改豆瓣 `book.douban.com/j/subject_suggest`，JS 按 `author_name` 模糊匹配、无命中取首条、`/s/public/` 换 `/l/public/`，并带 `Referer: https://book.douban.com/`；`BookCover.getCoverRule()` 命中 yousuu 旧缓存自动迁移到新默认，`searchCover()` 空串视为无封面；`AnalyzeUrl.getGlideUrl()` 对 `doubanio.com` 图床补 Referer，规避 418 防盗链
+- 自检：badging（`io.legado.pro`、4002501、4.0.25.1、arm64-v8a / armeabi-v7a）、签名、无 debuggable、包内日志首条均通过
 ## 4.0.24.2（versionCode 4002402）：仅同步服务端发布签名工具链（客户端无改动）
 
 - 版本：服务端仍 `4.0.24`，客户端 `4.0.24.1 → 4.0.24.2` / `4002402`（两仓共用，`D:\iot\VERSION` 同值）；同一服务端版本不重复使用 4.0.24.1，改按构建位递增

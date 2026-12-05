@@ -14,8 +14,8 @@
 
 | 产物 | 适用设备 | 说明 |
 | --- | --- | --- |
-| `yuedu_pro_app_4.0.24.2-arm64.apk` | 2017 年后的手机 / 平板 / 电视盒子（绝大多数） | arm64-v8a，64 位原生库 |
-| `yuedu_pro_app_4.0.24.2-armv7.apk` | 老一些的 32 位设备、部分低端盒子 | armeabi-v7a，兼容性优先 |
+| `yuedu_pro_app_4.0.25.1-arm64.apk` | 2017 年后的手机 / 平板 / 电视盒子（绝大多数） | arm64-v8a，64 位原生库 |
+| `yuedu_pro_app_4.0.25.1-armv7.apk` | 老一些的 32 位设备、部分低端盒子 | armeabi-v7a，兼容性优先 |
 
 不确定选哪个：先装 arm64，闪退或提示「应用未安装」再换 armv7。
 两者 Java 侧完全一致，只差 APK 里打包的原生库（.so）。
@@ -28,7 +28,7 @@
 | --- | --- |
 | 包名 / 应用名 | `io.legado.pro` / 阅读Pro |
 | minSdk / targetSdk | 24 / 33 |
-| versionCode | 4002402（4.0.24.2） |
+| versionCode | 4002501（4.0.25.1） |
 | 签名 | v1 (JAR) + v2 都在包里。`jarsigner -verify` 对 v1 报「jar 已验证」；`apksigner` 在 minSdk ≥ 24 时只校验 v2，会把 v1 显示成 false |
 | 依赖底座 | Legado `3.23.110211` |
 
@@ -191,7 +191,7 @@
 | targetSdk | 33 | 30 |
 | 4.4 兼容补丁 | 保留但不再触发（TLS1.2 兜底、TTS 三参、PFD 回退等） | 全局生效 |
 
-两者可以同时装在一台设备上，书源与书架各自独立。两仓共用版本号（当前 4.0.24.2 / 4002402，按服务端 4.0.24 对齐）。本版仅同步服务端发布链路的更新，无客户端代码改动：FnReader 4.0.24 之后新增两个提交（`ab2b0eb` 签名与发布检查清单、`218bdcd` fnpack 1.3.4 签名脚本），把 FPK 打包改成强制开发者证书签名——`tools/build-fpk.sh`、`tools/build-debug.sh` 检测不到证书默认拒绝打包（`FNREADER_ALLOW_UNSIGNED=1` 仅本地调试），新增 `tools/setup-signing.sh` 一次性导入 `developer.key`/`developer.crt`，CI 走 `FNPACK_CERT`/`FNPACK_KEY`；同一天 v4.0.24 Release 资产按新签名流程重发。服务端版本号仍是 `4.0.24`，`/api/m/*`、`docs/APP同步接口.md`、`docs/软总线路由与权重.md` 均未变，客户端零改动，仅版号第四位 +1。封面契约（`absCover()`、`413 too-large`、`400 cover-mime`、`400 book-not-found`）沿用 4.0.20.1，`409 needToc` 目录保护沿用 4.0.18.1。
+两者可以同时装在一台设备上，书源与书架各自独立。两仓共用版本号（当前 4.0.25.1 / 4002501，按服务端 4.0.25 对齐）。本版跟随 FnReader 4.0.25（tag `5509d82`，main `3a5c126`，代码树仅 `docs/API接口清单.md` +7/−1，`/api/m/*` 契约未变）：`?token=` 查询串令牌收紧为只对 `/api/m/*` 旧客户端保留，静态页面加 CSP `frame-ancestors 'self'` 与 `nosniff`、`Referrer-Policy`，令牌不再出现在网页查询串；本端联网层全部走 `X-Api-Token`，仅 `sources.json`、`booksource` 两个 `/api/m/*` 接口用 `?token=`，与收紧兼容，未改联网代码。同时收口封面源迁移：优书网封面接口停用，默认规则改豆瓣 `subject_suggest`（作者名模糊匹配、无命中取首条、`/s/public/` 换 `/l/public/`、带 `Referer`），旧 yousuu 缓存自动迁移，`doubanio.com` 图床补 Referer 规避 418。封面契约沿用 4.0.20.1，`409 needToc` 沿用 4.0.18.1。
 
 ## 构建
 

@@ -114,9 +114,13 @@ object BookCover {
     }
 
     fun getCoverRule(): CoverRule {
-        return GSON.fromJsonObject<CoverRule>(CacheManager.get(coverRuleConfigKey))
-            .getOrNull()
-            ?: DefaultData.coverRule
+        val cached = GSON.fromJsonObject<CoverRule>(CacheManager.get(coverRuleConfigKey)).getOrNull()
+        // 优书网封面接口已停用，历史缓存里的旧默认规则自动迁移到豆瓣规则
+        if (cached != null && cached.searchUrl.contains("yousuu.com")) {
+            saveCoverRule(DefaultData.coverRule)
+            return DefaultData.coverRule
+        }
+        return cached ?: DefaultData.coverRule
     }
 
     suspend fun searchCover(book: Book): String? {
@@ -134,7 +138,7 @@ object BookCover {
         val analyzeRule = AnalyzeRule(book)
         analyzeRule.setContent(res.body)
         analyzeRule.setRedirectUrl(res.url)
-        return analyzeRule.getString(config.coverRule, isUrl = true)
+        return analyzeRule.getString(config.coverRule, isUrl = true)?.takeIf { it.isNotBlank() }
     }
 
     fun saveCoverRule(config: CoverRule) {

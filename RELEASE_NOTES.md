@@ -1,41 +1,23 @@
-# 阅读Pro 4.0.24.2
+# 阅读Pro 4.0.25.1
 
-> 本版仅同步 FnReader 服务端发布链路（FPK 签名工具链）的更新，无客户端代码改动。`/api/m/*` 契约与 4.0.24.1 完全一致。
+> 跟进 FnReader 4.0.25（tag `5509d82`，main `3a5c126`）的鉴权收紧与安全响应头；同时收口封面搜索源从优书网迁到豆瓣。联网层未改，`/api/m/*` 契约不变。
 
-## 跟进的上游变更
+## 服务端变化（4.0.25）
 
-- FnReader main `218bdcd`（`build: fnpack 1.3.4 signing, setup script, ignore dev key`）
-- FnReader main `ab2b0eb`（`docs: signing and release checklist`）
-- `v4.0.24` Release 于 2026-12-05T04:27:30Z 按新签名流程重发；tag 仍指向 `d9fbf12`，服务端版本号仍为 `4.0.24`，未发新 tag
-- 上游基线自 `b40b793` 推进到 `218bdcd`
+- `docs/API接口清单.md` 新增「鉴权与安全头（4.0.25）」：`?token=` 查询串令牌只对 `/api/m/*` 旧客户端保留，新接口统一用 `X-Api-Token` 请求头
+- 静态页面响应加 `Content-Security-Policy: frame-ancestors 'self'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: same-origin`
+- 令牌不再出现在网页与配置接口的查询串里，避免代理日志与 Referer 泄漏
+- 代码树对比 `218bdcd..3a5c126` 仅 `docs/API接口清单.md` 变化（+7/−1）；`/api/m/*` 路径参数、回传字段、软总线任务类型与超时、错误码均未变
 
-## 上游改动内容
+## 客户端
 
-- `tools/build-fpk.sh`、`tools/build-debug.sh` 改为强制开发者证书签名：检测不到证书默认拒绝打包（`FNREADER_ALLOW_UNSIGNED=1` 仅限本地调试），命中 `build-tools/developer.key` 自动执行一次 `cert import`
-- 新增 `tools/setup-signing.sh`：一次性导入 `developer.key` / `developer.crt`
-- CI 打包前通过 `FNPACK_CERT` / `FNPACK_KEY` secrets 导入证书
-- 新增 `docs/签名与发布.md`：FPK、APK（`bus-debug.apk`）、Git 提交/标签三处签名约定与发布检查清单
-- `.gitignore` 忽略开发私钥；`docs/fnos-fpk-build.md` 补两行签名说明
+- 联网层未改：全部请求走 `X-Api-Token` 头；仅 `/api/m/sources.json`、`/api/m/booksource` 两个接口沿用 `?token=`，属于文档明确保留的旧客户端过渡通道，与 4.0.25 收紧兼容
+- 封面源迁移：优书网 `api.yousuu.com` 封面接口已停用，默认封面规则改为豆瓣 `book.douban.com/j/subject_suggest`，按 `author_name` 模糊匹配、无命中取首条、`/s/public/` 换 `/l/public/`，请求带 `Referer: https://book.douban.com/`
+- 旧封面规则缓存（含 `yousuu.com`）自动迁移到新默认；搜索返回空串按「无封面」处理，不再出现裂图
+- `doubanio.com` 图床补 `Referer`，规避 418 防盗链
 
-## 本版变更（客户端代码无改动）
+## 版本与产物
 
-- 版号 `4.0.24.2` / versionCode `4002402`，与 A4 仓、`D:\iot\VERSION` 同步；服务端版本仍为 `4.0.24`，按四位版本号的构建位递增，避免与 4.0.24.1 重复发版
-- 文档同步：`README.md`、`RELEASE_NOTES.md`、`docs/阅读Pro.md`、`docs/飞牛书库接入.md`、`docs/app回传接受规范.md`（§46）、应用内 `assets/updateLog.md` 顶部新段、`.github/prune-releases.json` → `{"keep":["v4.0.24.2"]}`
-
-## 契约核对结论
-
-- `server.js` 本次未改动；`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus`、`/api/m/books`、`/api/m/progress/batch` 与 4.0.24.1 完全一致
-- `docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 均无变化
-- 客户端 `FnReaderConfigDialog.kt`、`FnReaderRemote.kt`、`FnReaderBridgeService.kt` 与 4.0.24.1 逐字节相同
-- 封面契约（`absCover()`、`413 too-large`、`400 cover-mime`、`400 book-not-found`）沿用 4.0.20.1；`409 needToc` 目录保护沿用 4.0.18.1
-
-## 产物
-
-- `yuedu_pro_app_4.0.24.2-arm64.apk`（arm64-v8a，minSdk 24 / target 33）
-- `yuedu_pro_app_4.0.24.2-armv7.apk`（armeabi-v7a，同上）
-
-## 校验
-
-- `aapt2 dump badging`：包名 `io.legado.pro`、versionCode `4002402`、versionName `4.0.24.2`、ABI 正确
-- `apksigner verify`：v1 + v2 通过，证书与历史包一致
-- 包内 `AndroidManifest.xml` 无 `debuggable`；包内 `assets/updateLog.md` 首条为 `**2026/12/05（4.0.24.2）**`
+- versionName `4.0.25.1` / versionCode `4002501`（两仓共用，对齐服务端 `4.0.25`）
+- `yuedu_pro_app_4.0.25.1-arm64.apk`（arm64-v8a）、`yuedu_pro_app_4.0.25.1-armv7.apk`（armeabi-v7a）
+- 包名 `io.legado.pro`，minSdk 24 / targetSdk 33，v1 + v2 双签，无 debuggable

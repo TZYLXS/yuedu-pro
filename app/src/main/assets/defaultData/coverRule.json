@@ -1,5 +1,6 @@
 {
   "enable": true,
-  "searchUrl": "https://api.yousuu.com/api/search?type=title&value={{key}}&page=1&highlight=0&from=search",
-  "coverRule": "@js:java.getString(\"$..books[?(@.author == '\" + book.author + \"')].cover\")"
+  "searchUrl": "https://book.douban.com/j/subject_suggest?q={{key}}",
+  "coverRule": "@js:var list=[];try{list=JSON.parse(result||'[]')}catch(e){list=[]}if(!list||!list.length){''}else{var a=String(book.author||'').trim();var hit=null;for(var i=0;i<list.length;i++){var n=String(list[i].author_name||'');if(a&&n&&(n.indexOf(a)>=0||a.indexOf(n)>=0)){hit=list[i];break}}if(!hit){hit=list[0]}var p=(hit&&hit.pic)?String(hit.pic):'';p.replace('/s/public/','/l/public/')}",
+  "header": "{\"Referer\":\"https://book.douban.com/\"}"
 }

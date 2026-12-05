@@ -12,6 +12,13 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/05（4.0.25.1）**
+
+* 跟进 FnReader `v4.0.25`（tag `5509d82`，main `3a5c126`）：`docs/API接口清单.md` 新增「鉴权与安全头（4.0.25）」，`?token=` 查询串令牌只对 `/api/m/*` 旧客户端保留；静态页面响应加 `Content-Security-Policy: frame-ancestors 'self'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: same-origin`；令牌不再出现在网页与配置接口查询串。
+* 服务端其它变化（阅读Pro 网页 title、令牌收敛）均在服务端内完成，客户端契约未变。本端全部请求走 `X-Api-Token` 头，仅 `sources.json`、`booksource` 两个 `/api/m/*` 接口沿用 `?token=` 过渡通道，与 4.0.25 收紧完全兼容，联网层未改。
+* 同时收口封面源迁移：优书网封面接口停用，默认 `coverRule.json` 改豆瓣 `book.douban.com/j/subject_suggest`，按 `author_name` 模糊匹配、无命中取首条、`/s/public/` 换 `/l/public/`，请求带 `Referer`；`BookCover.getCoverRule()` 检测到缓存里是 yousuu 旧规则时自动迁移，`searchCover()` 空串按无封面处理；`AnalyzeUrl.getGlideUrl()` 对 `doubanio.com` 图床补 `Referer`，规避 418 防盗链。
+* 实测：两仓 debug 编译通过（Pro 16:57、A4 17:00）；本版 release 三包按 4.0.25.1 重建并校验签名、包名、版号与包内日志首条。
+
 **2026/12/05（4.0.24.2）**
 
 * 跟进 FnReader main 新提交 `ab2b0eb`（`docs: signing and release checklist`）与 `218bdcd`（`build: fnpack 1.3.4 signing, setup script, ignore dev key`）；同一天 `v4.0.24` Release 资产按新签名流程重发（atom 更新时间 2026-12-05T04:27:30Z），服务端版本号仍为 `4.0.24`，无新 tag。
