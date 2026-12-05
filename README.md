@@ -14,8 +14,8 @@
 
 | 产物 | 适用设备 | 说明 |
 | --- | --- | --- |
-| `yuedu_pro_app_4.0.24.1-arm64.apk` | 2017 年后的手机 / 平板 / 电视盒子（绝大多数） | arm64-v8a，64 位原生库 |
-| `yuedu_pro_app_4.0.24.1-armv7.apk` | 老一些的 32 位设备、部分低端盒子 | armeabi-v7a，兼容性优先 |
+| `yuedu_pro_app_4.0.24.2-arm64.apk` | 2017 年后的手机 / 平板 / 电视盒子（绝大多数） | arm64-v8a，64 位原生库 |
+| `yuedu_pro_app_4.0.24.2-armv7.apk` | 老一些的 32 位设备、部分低端盒子 | armeabi-v7a，兼容性优先 |
 
 不确定选哪个：先装 arm64，闪退或提示「应用未安装」再换 armv7。
 两者 Java 侧完全一致，只差 APK 里打包的原生库（.so）。
@@ -28,7 +28,7 @@
 | --- | --- |
 | 包名 / 应用名 | `io.legado.pro` / 阅读Pro |
 | minSdk / targetSdk | 24 / 33 |
-| versionCode | 4002401（4.0.24.1） |
+| versionCode | 4002402（4.0.24.2） |
 | 签名 | v1 (JAR) + v2 都在包里。`jarsigner -verify` 对 v1 报「jar 已验证」；`apksigner` 在 minSdk ≥ 24 时只校验 v2，会把 v1 显示成 false |
 | 依赖底座 | Legado `3.23.110211` |
 
@@ -191,7 +191,7 @@
 | targetSdk | 33 | 30 |
 | 4.4 兼容补丁 | 保留但不再触发（TLS1.2 兜底、TTS 三参、PFD 回退等） | 全局生效 |
 
-两者可以同时装在一台设备上，书源与书架各自独立。两仓共用版本号（当前 4.0.24.1 / 4002401，按服务端 4.0.24 对齐）。本版仅同步服务端版本，无客户端代码改动：4.0.21 一批 P0/P1/P2（更新包白名单与自动安装默认关闭、SSRF 与请求池限流、目录 SWR 与 `tocAt`、段落进度改存 `progress.json`、失败重试、目录分页、键盘翻页、按书清缓存、外链图片走 `/api/image` 代理、登录令牌 timing-safe 比较 + 失败限流）全部在服务端与网页端；4.0.22 修 `/api/health` 崩溃；4.0.23 网页书架「发起 TOC（大屏/客户端）」下发 `toc` 任务；4.0.24 加书即预热目录（`/api/m/books`、`/api/m/progress/batch` 新建书时自动派 `toc` 任务，失败按 30s/90s/300s 退避）。逐行比对 `/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 两版实现完全一致；`/api/m/books`、`/api/m/progress/batch` 仅服务端内部改写入 `progress.json` 并预热目录，响应字段 `{ok, added, updated, bound, pending, skippedDeleted, total}` 与 `{ok, updated, bound, pending, skippedDeleted, total, missing}` 未变；客户端 `toc` 任务已支持（18s 超时、独立双线程队列），无需改动。封面契约（`absCover()`、`413 too-large`、`400 cover-mime`、`400 book-not-found`）沿用 4.0.20.1，`409 needToc` 目录保护沿用 4.0.18.1。
+两者可以同时装在一台设备上，书源与书架各自独立。两仓共用版本号（当前 4.0.24.2 / 4002402，按服务端 4.0.24 对齐）。本版仅同步服务端发布链路的更新，无客户端代码改动：FnReader 4.0.24 之后新增两个提交（`ab2b0eb` 签名与发布检查清单、`218bdcd` fnpack 1.3.4 签名脚本），把 FPK 打包改成强制开发者证书签名——`tools/build-fpk.sh`、`tools/build-debug.sh` 检测不到证书默认拒绝打包（`FNREADER_ALLOW_UNSIGNED=1` 仅本地调试），新增 `tools/setup-signing.sh` 一次性导入 `developer.key`/`developer.crt`，CI 走 `FNPACK_CERT`/`FNPACK_KEY`；同一天 v4.0.24 Release 资产按新签名流程重发。服务端版本号仍是 `4.0.24`，`/api/m/*`、`docs/APP同步接口.md`、`docs/软总线路由与权重.md` 均未变，客户端零改动，仅版号第四位 +1。封面契约（`absCover()`、`413 too-large`、`400 cover-mime`、`400 book-not-found`）沿用 4.0.20.1，`409 needToc` 目录保护沿用 4.0.18.1。
 
 ## 构建
 

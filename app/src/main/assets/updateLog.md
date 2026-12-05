@@ -12,6 +12,14 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/05（4.0.24.2）**
+
+* 跟进 FnReader main 新提交 `ab2b0eb`（`docs: signing and release checklist`）与 `218bdcd`（`build: fnpack 1.3.4 signing, setup script, ignore dev key`）；同一天 `v4.0.24` Release 资产按新签名流程重发（atom 更新时间 2026-12-05T04:27:30Z），服务端版本号仍为 `4.0.24`，无新 tag。
+* 本版仅同步服务端发布链路，无客户端代码改动。
+* 服务端变化：FPK 打包改为强制开发者证书签名——`tools/build-fpk.sh`、`tools/build-debug.sh` 检测不到证书默认拒绝打包（`FNREADER_ALLOW_UNSIGNED=1` 仅限本地调试），命中 `build-tools/developer.key` 自动 `cert import`；新增 `tools/setup-signing.sh` 一次性导入证书；CI 走 `FNPACK_CERT`/`FNPACK_KEY` secrets；新增 `docs/签名与发布.md`（FPK / APK / Git 提交三处签名约定与发布检查清单）。
+* 契约核对：`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 无变化，`/api/m/*` 与客户端回传字段、鉴权、超时、错误码全部未动；`server.js` 本次未被修改。
+* 客户端核对：三个 FnReader 源文件（`FnReaderConfigDialog.kt`、`FnReaderRemote.kt`、`FnReaderBridgeService.kt`）与 4.0.24.1 一致，零改动；封面契约沿用 4.0.20.1，`409 needToc` 沿用 4.0.18.1。
+* 实测结论：三包 `aapt2 badging` 均 `4002402 / 4.0.24.2`，包名与 ABI 正确，`apksigner` 证书一致，manifest 无 debuggable，包内 `updateLog.md` 首条为本版；A4 自有差异（`/app/legado-web`、rawServer 判 `/app/`、serverBase 的 path 分支、negativeButton 文案）全部保留。
 **2026/12/02（4.0.24.1）**
 
 * 跟进 FnReader `v4.0.24`（Latest，tag/commit `d9fbf12`，`release(v4.0.24): 4.0.24 加书即预热目录`；文档提交 `b40b793`）。自上一版 `v4.0.20` 以来上游连续发了 4.0.21 / 4.0.22 / 4.0.23 / 4.0.24 四个版本。

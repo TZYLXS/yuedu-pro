@@ -783,3 +783,10 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 契约核对：`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 与 4.0.20 逐行一致；`/api/m/books` 仍返回 `{ok,added,updated,bound,pending,skippedDeleted,total}`，`/api/m/progress/batch` 仍返回 `{ok,updated,bound,pending,skippedDeleted,total,missing}`，仅服务端内部改写 `progress.json` 并对新建书预热目录；`/api/toc` 的 `tocAt`/`stale` 只影响 Web 端
 - 回传口径：无新增字段与任务类型；客户端 `toc` 任务（18s 超时、独立双线程队列）可直接接住 4.0.23/4.0.24 下发与预热的目录任务；`content` 仍整章回传，不带 `p0`/`pn`
 - 客户端：零改动，仅版号 4.0.24.1 / `4002401`；封面契约与 `409 needToc` 重试沿用 4.0.20.1 / 4.0.18.1
+## 46 客户端 4.0.24.2（2026-12-05）：同步服务端发布签名工具链，客户端无改动
+
+- 上游：FnReader main `b40b793 → 218bdcd`，新增 `ab2b0eb docs: signing and release checklist`、`218bdcd build: fnpack 1.3.4 signing, setup script, ignore dev key`；无新 tag，服务端版本仍 `4.0.24`，`v4.0.24` Release 资产于 2026-12-05T04:27:30Z 按新签名流程重发
+- 服务端变化：`tools/build-fpk.sh`、`tools/build-debug.sh` 强制开发者证书签名（无证书默认拒绝打包，`FNREADER_ALLOW_UNSIGNED=1` 仅限本地调试）；新增 `tools/setup-signing.sh`、`docs/签名与发布.md`；CI 走 `FNPACK_CERT`/`FNPACK_KEY`
+- 契约核对：`server.js` 未改，`/api/m/*` 路径与参数、回传字段、鉴权、超时、错误码全部未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 无变化
+- 回传口径：无新增字段与任务类型；`toc`（18s 超时、双线程队列）、`content` 整章回传、封面契约、`409 needToc` 重试全部沿用 4.0.24.1
+- 客户端：零改动，仅版号 4.0.24.2 / `4002402`（同一服务端版本不重复使用 4.0.24.1，按构建位递增）

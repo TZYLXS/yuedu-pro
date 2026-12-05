@@ -13,7 +13,7 @@ room 2.6.0 / okhttp 4.11.0 / compileSdk 34）在 JDK 17 上可稳定构建，且
 | `app/build.gradle` | `applicationId` → `io.legado.pro`（与官方版、API19 版共存） |
 | `app/build.gradle` | `minSdk 19 → 24`，`targetSdk 30 → 33` |
 | `app/build.gradle` | 新增 `-PtargetAbi=armv7/arm64` 开关，决定 `abiFilters` 与产物名后缀 |
-| `app/build.gradle` | `versionCode 19001 → 4002401`（当前 4.0.24.1），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
+| `app/build.gradle` | `versionCode 19001 → 4002402`（当前 4.0.24.2），输出名 `${appName}_${flavor}_${version}${abiSuffix}.apk` |
 | `modules/book`、`modules/rhino1.7.3` | `minSdk 24`、`targetSdk 33`，与主模块一致 |
 | `res/values*/strings.xml` | `app_name` → 阅读Pro（含 zh / zh-HK / zh-TW 三个语言目录） |
 | `AndroidManifest.xml` | 删除 `<uses-sdk tools:overrideLibrary=...>`（三方库 minSdk 21 < 24，合并无需 override） |
@@ -84,6 +84,14 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.0.24.2（versionCode 4002402）：仅同步服务端发布签名工具链（客户端无改动）
+
+- 版本：服务端仍 `4.0.24`，客户端 `4.0.24.1 → 4.0.24.2` / `4002402`（两仓共用，`D:\iot\VERSION` 同值）；同一服务端版本不重复使用 4.0.24.1，改按构建位递增
+- 上游：main `b40b793 → 218bdcd`，新增 `ab2b0eb docs: signing and release checklist`、`218bdcd build: fnpack 1.3.4 signing, setup script, ignore dev key`；无新 tag，`v4.0.24` Release 于 2026-12-05T04:27:30Z 按新签名流程重发
+- 服务端变化：`tools/build-fpk.sh` / `tools/build-debug.sh` 强制开发者证书签名（无证书默认拒绝打包，`FNREADER_ALLOW_UNSIGNED=1` 仅本地调试），命中 `build-tools/developer.key` 自动 `cert import`；新增 `tools/setup-signing.sh` 与 `docs/签名与发布.md`（FPK / APK / Git 三处签名约定和发布检查清单）；`.gitignore` 忽略开发私钥
+- 契约核对：`server.js` 未改；`/api/m/*` 路径、回传字段、鉴权、超时、错误码均未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 无变化
+- 代码：**无改动**。三个 FnReader 源文件与 4.0.24.1 一致；封面契约沿用 4.0.20.1，`409 needToc` 沿用 4.0.18.1
+- 自检：badging（`io.legado.pro`、4002402、4.0.24.2、arm64-v8a / armeabi-v7a）、签名、无 debuggable、包内日志首条均通过
 ## 4.0.24.1（versionCode 4002401）：仅同步服务端版本（4.0.21–4.0.24，客户端无改动）
 
 - 版本：服务端 `4.0.24` → 客户端 `4.0.24.1` / `4002401`（两仓共用，`D:\iot\VERSION` 同值）
