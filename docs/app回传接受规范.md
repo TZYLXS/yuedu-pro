@@ -783,7 +783,7 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 契约核对：`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 与 4.0.20 逐行一致；`/api/m/books` 仍返回 `{ok,added,updated,bound,pending,skippedDeleted,total}`，`/api/m/progress/batch` 仍返回 `{ok,updated,bound,pending,skippedDeleted,total,missing}`，仅服务端内部改写 `progress.json` 并对新建书预热目录；`/api/toc` 的 `tocAt`/`stale` 只影响 Web 端
 - 回传口径：无新增字段与任务类型；客户端 `toc` 任务（18s 超时、独立双线程队列）可直接接住 4.0.23/4.0.24 下发与预热的目录任务；`content` 仍整章回传，不带 `p0`/`pn`
 - 客户端：零改动，仅版号 4.0.24.1 / `4002401`；封面契约与 `409 needToc` 重试沿用 4.0.20.1 / 4.0.18.1
-## 48 客户端 4.1.0.1（2026-12-06）：设备密钥、停用书源、目录缓存合并、PDF 不跨端
+## 48 客户端 4.1.0.1（2026-12-06）：设备密钥、停用书源、目录缓存合并、PDF 不跨端、ReaderProvider 权限
 
 - 版本：服务端 `4.0.25 → 4.0.27`，客户端 `4.1.0.1` / `4010001`（两仓共用，`D:\iot\VERSION` 同值）
 - 上游：main `2a2d539 → 6e83285`，新增 tag `v4.0.26`（`2d8e084`）与 `v4.0.27`（`dce4114`）；`57d1f06` 只加 `tools/auto-release.sh`
@@ -794,6 +794,7 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 
 - 4.1.0 新增：`/api/m/sync` 的 `disabledSources`（客户端跳过）、`toc` 任务的 `chapters`/`mode:"cache-merge"`（客户端回传并集 + `merged:true`）、本地 PDF 不同步（`skippedPdf`）、`/api/client/apk[/info]` 客户端 APK 缓存（客户端未接 UI）
 - 4.1.0 客户端实现：`FnReaderRemote.setDisabledSources()`/`isSourceDisabled()` 派发前拦截；`toc()` 合并「请求目录 + 本机 chapters 缓存 + 线上目录」；`FnReaderAutoSync` 下发禁用源并跳过 PDF 推送
+- 安全：`ReaderProvider` 原 `android:exported="true"` 且无任何权限保护，任意应用可读取书架/书籍/阅读进度并写入删除书源；本版声明 signature 级权限 `${applicationId}.permission.READER` 并挂 `readPermission`/`writePermission`，同签名应用可用，第三方调用抛 `SecurityException`，`exported` 保留 `true`
 
 ## 47 客户端 4.0.25.1（2026-12-05）：跟进 4.0.25 鉴权收紧，并收口封面源迁移到豆瓣
 
