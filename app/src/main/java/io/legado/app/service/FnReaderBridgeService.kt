@@ -135,6 +135,13 @@ class FnReaderBridgeService : BaseService() {
 
     /** 软总线设备身份：领任务时一起报上去，网页「设置 → 软总线」里就能看到这台机器 */
     private val deviceId: String by lazy { AppConst.androidId }
+
+    /**
+     * 设备密钥（4.0.27）：首次领任务时服务端签发、只在响应里回一次，必须落盘。
+     * 之后每次 pending / result 都带 X-Device-Secret，否则 7 天宽限期一过就被 401 挡住。
+     */
+    private val deviceSecret: String
+        get() = getPrefString(FnReaderConfigDialog.KEY_DEVICE_SECRET, "").orEmpty()
     private val deviceName: String by lazy { Build.MODEL.ifEmpty { "Android 手机" } }
     private val deviceModel: String by lazy {
         val maker = Build.MANUFACTURER.orEmpty()
@@ -331,7 +338,8 @@ class FnReaderBridgeService : BaseService() {
                         cores = capsCores,
                         memMb = capsMemMb,
                         maxInflight = capsInflight,
-                        supports = capsSupports
+                        supports = capsSupports,
+                        deviceSecret = deviceSecret
                     )
                 } catch (e: Exception) {
                     val msg = FnReaderRemote.describeError(e)
@@ -344,6 +352,11 @@ class FnReaderBridgeService : BaseService() {
                     continue
                 }
                 lastError = ""
+                // 4.0.27：服务端首次签发设备密钥，只返回这一次，立刻落盘
+                if (pending.deviceSecret.isNotEmpty() && pending.deviceSecret != deviceSecret) {
+                    putPrefString(FnReaderConfigDialog.KEY_DEVICE_SECRET, pending.deviceSecret)
+                    Log.i("FnReaderBridgeService", "已保存服务端签发的设备密钥")
+                }
                 // 2.6.12 起服务端会给 pending 带 debug 标记；命中调试规则的设备回传会被丢弃
                 if (pending.debug && !debugWarned) {
                     debugWarned = true
@@ -418,7 +431,8 @@ class FnReaderBridgeService : BaseService() {
                 ok = ok,
                 data = result.getOrNull(),
                 error = if (ok) null else error,
-                deviceId = deviceId
+                deviceId = deviceId,
+                deviceSecret = deviceSecret
             )
         }
         notificationContent = if (ok) {
@@ -537,7 +551,8 @@ class FnReaderBridgeService : BaseService() {
                 ok = ok,
                 data = data,
                 error = error,
-                deviceId = deviceId
+                deviceId = deviceId,
+                deviceSecret = deviceSecret
             )
         }
         notificationContent = if (ok) {
@@ -637,7 +652,8 @@ class FnReaderBridgeService : BaseService() {
                 ok = ok,
                 data = data,
                 error = error,
-                deviceId = deviceId
+                deviceId = deviceId,
+                deviceSecret = deviceSecret
             )
         }
         notificationContent = if (ok) {

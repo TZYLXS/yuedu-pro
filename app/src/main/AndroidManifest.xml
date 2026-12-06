@@ -21,6 +21,10 @@
 
     <!-- 三方库清单里写的是 minSdk 21，低于本包 minSdk 24，合并时无需 override -->
 
+    <permission
+        android:name="${applicationId}.permission.READER"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".App"
         android:allowBackup="true"
@@ -467,6 +471,8 @@
             android:authorities="${applicationId}.readerProvider"
             android:enabled="true"
             android:exported="true"
+            android:readPermission="${applicationId}.permission.READER"
+            android:writePermission="${applicationId}.permission.READER"
             tools:ignore="ExportedContentProvider" />
         <provider
             android:name="androidx.core.content.FileProvider"

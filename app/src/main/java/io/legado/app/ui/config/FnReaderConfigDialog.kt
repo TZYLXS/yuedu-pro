@@ -87,6 +87,9 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         /** 最近一次心跳拿到的服务器版本号，空 = 当前离线 */
         const val KEY_ONLINE = "fnReaderOnlineVersion"
 
+        /** 4.0.27 软总线设备密钥：服务端首次 hello 下发，随 pending/result 以 X-Device-Secret 回传 */
+        const val KEY_DEVICE_SECRET = "fnReaderDeviceSecret"
+
         /** 客户端「目录先行」开关（1 = 只回目录，0 = 整本上传） */
         const val KEY_TOC_MODE = "fnReaderTocMode"
         private const val KEY_TRE_PROXY = "fnReaderServerTreProxy"

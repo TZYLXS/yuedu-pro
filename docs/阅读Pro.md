@@ -84,6 +84,21 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 4.1.0.1（versionCode 4010001）：跟随 FnReader 4.0.27 软总线设备密钥
+
+- 版本：服务端 `4.0.27` → 客户端 `4.1.0.1` / `4010001`（两仓共用，`D:\iot\VERSION` 同值）
+- 上游：main `57d1f06 → 0817347`，新增 tag `v4.0.26`（`2d8e084`，网页端目录 100 章分段、书架搜索范围）与 `v4.0.27`（`dce4114`）、`v4.1.0`（`cf1b90b release(v4.1.0): batch enable, disabledSources, toc merge, offline lock, pdf sync skip, apk cache`）；main 到 `0817347`（`docs: 4.1.0 apk cache + sync fields`）
+- 协议变更（deviceSecret）：首次 `GET /api/m/remote/pending` 即 hello，服务端为该设备生成 24 字节 hex 密钥并仅在首次响应返回 `deviceSecret`；此后 `pending`、`result` 均校验请求头 `X-Device-Secret`（`result` 的 deviceId 取 `body.deviceId || x-device-id`），响应另带 `deviceSecretRequired`、`legacySecret`
+- 宽限与失败：设备无密钥按 legacy 放行；密钥不等时自 `secretAt` 起 `LEGADO_BUS_SECRET_GRACE_MS`（默认 7 天）内仍放行并置 `legacySecret`；超期返回 HTTP 401 `{"error":"设备密钥无效或缺失","code":"device-secret-required","needDeviceSecret":true}`
+- 长轮询：`wait` 上限 30s（默认 10s）、`limit` 1–20（默认 5），由 `notifyWaiters()` 事件唤醒，不再 800ms 扫描；设备/任务/完成记录持久化到 `<dataDir>/bus-state.json`（0600、400ms 去抖、退出 flush）；总线 HTTP 拆到 `bus-http.js`；`DEVICE_STALE_MS` 由 24h 放宽到 7 天
+- 客户端：`FnReaderRemote.Pending` 增 `deviceSecret`/`deviceSecretRequired`/`legacySecret`，`poll()`、`submit()` 增密钥并下发 `X-Device-Secret`；`FnReaderBridgeService` 领到即落盘 `fnReaderDeviceSecret`，检索结果、电子书、按需补章三处回传全带；401 且 `code` 含 `device-secret` 时提示到网页端「设置 → 软总线」删设备重连
+- 4.1.0 协议（disabledSources）：`GET /api/m/sync` 增 `disabledSources`，客户端软总线派发前命中即跳过
+- 4.1.0 协议（toc 缓存合并）：任务 payload 带 `chapters` 与 `mode:"cache-merge"`，客户端回传并集 `{chapters,normalized:true,merged:true}`，服务端按 `url`/`title` 去重后写回
+- 4.1.0 协议（PDF）：`shelf` 不含本地 PDF，推 PDF 计入 `skippedPdf`；客户端推书与批量进度两处跳过 PDF
+- 4.1.0 协议（APK 缓存）：新增 `/api/client/apk`、`/api/client/apk/info`，客户端本版未接 UI，仍从 GitHub Releases 安装
+- 未跟进：`/api/content` 的 `p0`/`pn` 分段仍未接（4.0.19 起服务端支持），仍整章取
+- 自检：badging 4.1.0.1（4010001）通过、apksigner 签名校验通过、无 debuggable、包内日志首条为本版；三包体积与 SHA256 见 dist 与基线 §0.3.11
+
 ## 4.0.25.1（versionCode 4002501）：跟随 FnReader 4.0.25 鉴权收紧，并收口封面源迁到豆瓣
 
 - 版本：服务端 `4.0.25` → 客户端 `4.0.25.1` / `4002501`（两仓共用，`D:\iot\VERSION` 同值）

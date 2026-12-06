@@ -38,6 +38,25 @@ object FnReaderRemote {
     /** 任务缺少书源地址：直接跳过，不向服务端回传失败，避免刷「解析失败」通知 */
     class SkipJobException(message: String) : Exception(message)
 
+    /**
+     * 4.1.0：服务端停用的书源（`/api/m/sync` 的 `disabledSources`）。
+     * 软总线派发前先比对，命中就直接跳过，不再让飞牛那边等服务端失败。
+     */
+    @Volatile
+    private var disabledSourceUrls: Set<String> = emptySet()
+
+    fun setDisabledSources(urls: Collection<String>) {
+        disabledSourceUrls = urls
+            .map { it.trim().trimEnd('/') }
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+
+    fun isSourceDisabled(sourceUrl: String): Boolean {
+        val u = sourceUrl.trim().trimEnd('/')
+        return u.isNotEmpty() && disabledSourceUrls.contains(u)
+    }
+
     data class Job(
         val id: String,
         val type: String,
@@ -54,7 +73,13 @@ object FnReaderRemote {
      */
     data class Pending(
         val jobs: List<Job>,
-        val debug: Boolean
+        val debug: Boolean,
+        /** 4.0.27：首次 hello 时服务端签发，仅随响应返回一次，必须落盘保存 */
+        val deviceSecret: String = "",
+        /** 4.0.27：服务端已给本设备签发密钥（7 天宽限期过后必须带 X-Device-Secret） */
+        val deviceSecretRequired: Boolean = false,
+        /** 4.0.27：本次是靠迁移宽限期放行的（密钥没带或还没对上） */
+        val legacySecret: Boolean = false
     )
 
     /** 补协议、去尾部斜杠；空串原样返回 */
@@ -87,7 +112,8 @@ object FnReaderRemote {
         cores: Int = 0,
         memMb: Int = 0,
         maxInflight: Int = 0,
-        supports: List<String> = emptyList()
+        supports: List<String> = emptyList(),
+        deviceSecret: String = ""
     ): Pending = withContext(Dispatchers.IO) {
         val query = StringBuilder("?wait=$waitMs&limit=$limit")
         if (deviceId.isNotEmpty()) query.append("&id=").append(Uri.encode(deviceId))
@@ -101,7 +127,10 @@ object FnReaderRemote {
             query.append("&supports=").append(Uri.encode(supports.joinToString(",")))
         }
         val url = "$base/api/m/remote/pending$query"
-        val (code, body) = request("GET", url, token, null, waitMs + 15000)
+        // 4.0.27 起带设备密钥：首次为空，服务端签发后随响应回传，下次请求开始带
+        val secretHeader =
+            if (deviceSecret.isNotEmpty()) mapOf("X-Device-Secret" to deviceSecret) else null
+        val (code, body) = request("GET", url, token, null, waitMs + 15000, secretHeader)
         if (code !in 200..299) throw RemoteException(explain(code, body))
         val obj = runCatching { JSONObject(body) }.getOrNull()
             ?: throw RemoteException("返回的不是任务 JSON：${body.take(80)}")
@@ -118,7 +147,13 @@ object FnReaderRemote {
                 )
             }
         }.filter { it.id.isNotEmpty() && it.type.isNotEmpty() }
-        Pending(jobs = jobs, debug = obj.optBoolean("debug", false))
+        Pending(
+            jobs = jobs,
+            debug = obj.optBoolean("debug", false),
+            deviceSecret = obj.optString("deviceSecret"),
+            deviceSecretRequired = obj.optBoolean("deviceSecretRequired", false),
+            legacySecret = obj.optBoolean("legacySecret", false)
+        )
     }
 
     /**
@@ -144,7 +179,8 @@ object FnReaderRemote {
         ok: Boolean,
         data: JSONObject? = null,
         error: String? = null,
-        deviceId: String = ""
+        deviceId: String = "",
+        deviceSecret: String = ""
     ): Unit = withContext(Dispatchers.IO) {
         val payload = JSONObject().apply {
             put("id", id)
@@ -155,7 +191,10 @@ object FnReaderRemote {
             if (!error.isNullOrBlank()) put("error", error)
         }
         val url = "$base/api/m/remote/result"
-        val (code, body) = request("POST", url, token, payload.toString(), 20000)
+        // 4.0.27 起回传也要过设备密钥，否则宽限期过后服务端 401 device-secret-required
+        val secretHeader =
+            if (deviceSecret.isNotEmpty()) mapOf("X-Device-Secret" to deviceSecret) else null
+        val (code, body) = request("POST", url, token, payload.toString(), 20000, secretHeader)
         if (code !in 200..299) throw RemoteException(explain(code, body))
         // 2.6.12 起：本机若被判为调试设备，服务端返回 {ok:true, accepted:false, ignored:true}，
         // 结果被直接丢弃、任务还在等真正的设备。这里必须当失败抛出去，否则会误以为传成功了。
@@ -426,6 +465,13 @@ object FnReaderRemote {
      * 执行一个任务，返回要回传给服务端的 data。
      */
     suspend fun execute(job: Job): JSONObject = withContext(Dispatchers.IO) {
+
+        val jobSource = job.payload.optString("source")
+        if (isSourceDisabled(jobSource)) {
+            // 4.1.0：网页端已停用这个书源，别再拿本机去啃
+            Log.i("FnReaderRemote", "skip disabled source: $jobSource")
+            throw SkipJobException("书源已停用：$jobSource")
+        }
         when (job.type) {
             "search" -> search(job.payload)
             "toc" -> toc(job.payload)
@@ -518,10 +564,19 @@ object FnReaderRemote {
             }
     }
 
+    /**
+     * 4.1.0：目录改为「带缓存合并回传」。
+     * 服务端下发 toc 任务时会带上它那边的 chapters 与 mode=cache-merge，
+     * 这里按「请求里的目录 → 本机缓存目录 → 线上抓到的目录」去重合并，
+     * 回传 merged=true；服务端再做一次并集写回书籍。
+     */
     private suspend fun toc(payload: JSONObject): JSONObject {
         val bs = source(payload.optString("source"))
         val bookUrl = payload.optString("bookUrl")
         if (bookUrl.isEmpty()) throw RemoteException("任务里没有书籍地址")
+        val payloadChapters = payload.optJSONArray("chapters")
+        val cached = runCatching { appDb.bookChapterDao.getChapterList(bookUrl) }
+            .getOrDefault(emptyList())
         val book = Book(
             bookUrl = bookUrl,
             tocUrl = bookUrl,
@@ -532,16 +587,49 @@ object FnReaderRemote {
             author = payload.optString("author")
         }
         val result = WebBook.getChapterListAwait(bs, book)
-        val chapters = FnReaderToc.normalize(result.getOrThrow())
-        val array = JSONArray()
-        chapters.forEachIndexed { index, chapter ->
-            array.put(JSONObject().apply {
-                put("index", index)
-                put("title", chapter.title)
-                put("url", chapter.url)
+        val online = FnReaderToc.normalize(result.getOrThrow())
+        val array = mergeTocChapters(payloadChapters, cached, online)
+        val merged = (payloadChapters != null && payloadChapters.length() > 0) || cached.isNotEmpty()
+        return JSONObject().put("chapters", array).put("normalized", true).apply {
+            if (merged) put("merged", true)
+        }
+    }
+
+    /** 去重合并：先按顺序收请求里的章节，再收本机缓存，最后收线上新章节 */
+    private fun mergeTocChapters(
+        payloadChapters: JSONArray?,
+        cached: List<BookChapter>,
+        online: List<FnReaderToc.Entry>
+    ): JSONArray {
+        val out = JSONArray()
+        val seenUrl = HashSet<String>()
+        val seenTitle = HashSet<String>()
+        fun put(title: String, url: String) {
+            val t = title.trim()
+            if (t.isEmpty()) return
+            val u = url.trim()
+            val key = t.filterNot { it.isWhitespace() }
+            if (u.isNotEmpty()) {
+                if (!seenUrl.add(u)) return
+            } else if (!seenTitle.add(key)) {
+                return
+            }
+            seenTitle.add(key)
+            out.put(JSONObject().apply {
+                put("index", out.length())
+                put("title", t)
+                put("url", u)
             })
         }
-        return JSONObject().put("chapters", array).put("normalized", true)
+        if (payloadChapters != null) {
+            for (k in 0 until payloadChapters.length()) {
+                val o = payloadChapters.optJSONObject(k) ?: continue
+                put(o.optString("title"), o.optString("url"))
+            }
+        }
+        cached.forEach { put(it.title, it.url) }
+        online.forEach { put(it.title, it.url) }
+        return out
     }
 
     private suspend fun content(payload: JSONObject): JSONObject {
@@ -937,6 +1025,10 @@ object FnReaderRemote {
             code == 401 && (lower.contains("\"login\"") || lower.contains("\"auth\"") ||
                 lower.contains("accessmode") || lower.contains("登录")) ->
                 "服务端开了登录校验（4.0.3 起广域网默认必须登录）：网页登录后在「设置 → 手机接入」取令牌，或用 App 的「扫码接入」换令牌"
+            // 4.0.27 设备密钥：默认 7 天宽限期过后，缺密钥 / 密钥不符直接 401 device-secret-required
+            code == 401 && (lower.contains("device-secret") || lower.contains("devicesecret")) ->
+                "本机设备密钥失效（服务端 4.0.27 起启用 X-Device-Secret 设备认证）：" +
+                    "到网页端「设置 → 软总线」删掉这台设备后重连，服务端会重新签发密钥"
             code == 401 || lower.contains("invalid token") || lower.contains("unauthorized") ->
                 "令牌不对或已被重置（FnReader 设置 → 手机接入 → 重置后，App 里要重新填）"
             code == 403 -> "令牌没有访问这个接口的权限（HTTP 403）"

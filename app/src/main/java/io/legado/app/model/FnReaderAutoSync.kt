@@ -158,7 +158,16 @@ object FnReaderAutoSync {
         val obj = runCatching { JSONObject(body) }.getOrNull() ?: return null
         val shelf = obj.optJSONArray("shelf") ?: JSONArray()
         val progress = obj.optJSONArray("progress") ?: JSONArray()
-
+        // 4.1.0：服务端把停用的书源一起下发，软总线派发前据此跳过
+        obj.optJSONArray("disabledSources")?.let { arr ->
+            val list = ArrayList<String>(arr.length())
+            for (k in 0 until arr.length()) {
+                val u = arr.optString(k).trim()
+                if (u.isNotEmpty()) list.add(u)
+            }
+            FnReaderRemote.setDisabledSources(list)
+            Log.i("FnReaderAutoSync", "disabledSources=" + list.size)
+        }
         val dupRemoved = dedupeLocalShelf()
         // 用户手动删掉的书不能再被服务端书架补回来：
         // 上一轮见过、本地现在没有的 url 记成墓碑，以后一律跳过
@@ -459,7 +468,8 @@ object FnReaderAutoSync {
         var bound = 0
         var pending = 0
         var skippedDeleted = 0
-        for (batch in books.chunked(20)) {
+        // 4.1.0：本地 PDF 不跨端同步，这里直接不发（服务端也会忽略并计入 skippedPdf）
+        for (batch in books.filterNot { isLocalPdfBook(it) }.chunked(20)) {
             val arr = JSONArray()
             batch.forEach { arr.put(bookJson(it)) }
             val force = forceUrls.isNotEmpty() && batch.any { forceUrls.contains(it.bookUrl) }
@@ -520,6 +530,7 @@ object FnReaderAutoSync {
     ): IntArray {
         val last = appCtx.getPrefString(KEY_PROGRESS_SYNCED, "0")?.toLongOrNull() ?: 0L
         val changed = books.filter { it.durChapterTime > last || forceUrls.contains(it.bookUrl) }
+            .filterNot { isLocalPdfBook(it) }
         if (changed.isEmpty()) return intArrayOf(0, 0, 0, 0)
         var updated = 0
         var bound = 0
@@ -607,6 +618,12 @@ object FnReaderAutoSync {
             book.bookUrl.startsWith("file:", true) ||
             book.bookUrl.startsWith("content:", true)
 
+    /** 4.1.0：本地 PDF 不参与跨端同步（服务端 shelf 已剔除，客户端也不推） */
+    private fun isLocalPdfBook(book: Book): Boolean {
+        if (!isLocalFileBook(book)) return false
+        if (book.name.trim().endsWith(".pdf", true)) return true
+        return fileNameOf(book).endsWith(".pdf", true)
+    }
     /** 服务端扫 ebook 目录时用来对名的原文件名（带扩展名） */
     private fun fileNameOf(book: Book): String {
         val path = book.bookUrl.removePrefix("file://").removePrefix("file:")

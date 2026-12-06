@@ -12,6 +12,16 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/06（4.1.0.1）**
+
+* 跟进 FnReader `v4.1.0`（tag `cf1b90b`，`release(v4.1.0): batch enable, disabledSources, toc merge, offline lock, pdf sync skip, apk cache`；main `0817347` 为文档收尾）：`/api/m/sync` 新增 `disabledSources`；`toc` 任务改为目录缓存合并回传；本地 PDF 不再跨端同步；新增 `/api/client/apk`、`/api/client/apk/info`；书源批量启用与离线任务锁释放均在服务端
+* 协议：`GET /api/m/sync` 返回 `disabledSources: [bookSourceUrl…]`，软总线派发前应跳过；`toc` 任务 payload 带 `chapters` 与 `mode:"cache-merge"`，客户端回传 `{chapters:[…], normalized:true, merged:true}`，服务端按 `url`/`title` 去重、本地顺序优先、新章节追加；`POST /api/m/books` 推本地 PDF 被忽略并计入 `skippedPdf`；`endpoints` 增 `apk`/`apkInfo`/`apkFallback`
+* 客户端：`FnReaderRemote` 增 `setDisabledSources()`/`isSourceDisabled()`，`execute()` 派发前命中停用源即抛 `SkipJobException` 跳过（不回传失败、不刷解析失败通知）；`toc()` 改为「请求里的目录 → 本机 `chapters` 缓存 → 线上目录」去重合并，回传 `merged:true`；`FnReaderAutoSync` 收到同步即下发禁用源清单，推书与批量进度两处跳过本地 PDF
+* 未接入：`/api/client/apk` 系服务端给网页端/安装器用的缓存通道，客户端仍从 GitHub Releases 侧载，本版不加 UI
+* 沿用 4.0.27 设备密钥：`deviceSecret` 落盘 `fnReaderDeviceSecret`，`pending`/`result` 带 `X-Device-Secret`，401 `device-secret-required` 提示到网页端「设置 → 软总线」删设备重连
+* 安全：修复 `ReaderProvider` 对外导出且无任何权限保护（任意应用可 `content query` 读取书架、书籍信息、阅读进度，并可写入/删除书源与书籍）；本版声明 signature 级权限 `io.legado.pro.permission.READER` 并挂到 provider 的 `readPermission`/`writePermission`，仅同签名应用可访问，非同签名第三方调用抛 `SecurityException`；`exported` 保持 `true` 以兼容同证书对接，无同证书对接需求时可再改 `false`
+* 实测：Pro arm64 18,848,997 B / armv7 18,804,018 B / A4 20,007,875 B；aapt2 badging 4.1.0.1（4010001）、minSdk 与 ABI 正确、apksigner 校验通过、manifest 无 debuggable、包内 updateLog 首条为本版
+
 **2026/12/05（4.0.25.1）**
 
 * 跟进 FnReader `v4.0.25`（tag `5509d82`，main `3a5c126`）：`docs/API接口清单.md` 新增「鉴权与安全头（4.0.25）」，`?token=` 查询串令牌只对 `/api/m/*` 旧客户端保留；静态页面响应加 `Content-Security-Policy: frame-ancestors 'self'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: same-origin`；令牌不再出现在网页与配置接口查询串。
