@@ -783,6 +783,14 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 契约核对：`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 与 4.0.20 逐行一致；`/api/m/books` 仍返回 `{ok,added,updated,bound,pending,skippedDeleted,total}`，`/api/m/progress/batch` 仍返回 `{ok,updated,bound,pending,skippedDeleted,total,missing}`，仅服务端内部改写 `progress.json` 并对新建书预热目录；`/api/toc` 的 `tocAt`/`stale` 只影响 Web 端
 - 回传口径：无新增字段与任务类型；客户端 `toc` 任务（18s 超时、独立双线程队列）可直接接住 4.0.23/4.0.24 下发与预热的目录任务；`content` 仍整章回传，不带 `p0`/`pn`
 - 客户端：零改动，仅版号 4.0.24.1 / `4002401`；封面契约与 `409 needToc` 重试沿用 4.0.20.1 / 4.0.18.1
+## 49 客户端 4.1.3.1（2026-12-06）：仅同步服务端 4.1.1–4.1.3，契约无变化
+
+- 版本：服务端 `4.1.3`，客户端 `4.1.3.1` / `4010301`（两仓共用，`D:\iot\VERSION` 同值）
+- 上游：新增 `v4.1.1`（`020ce1c`）、`v4.1.2`（`bfae22c`）、`v4.1.3`（`211d494`），main 同 `211d494`
+- 契约核对：`/api/m/*` 路径与参数、回传字段、软总线任务类型与超时、鉴权、错误码全部未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 未新增客户端要求
+- 服务端内部变化（不改回传口径）：`/api/m/content` 对本地 md/电子书直返正文（`via`、`markdown`）；toc 合并按回传顺序 + URL 主键去重、本地独有章按相邻位插入；重启后 toc 任务重挂；同书 toc 任务复用 `reused:true`；`deviceSecret` 宽限仅对未携带生效
+- 客户端：零改动，仅版号 `4.1.3.1` / `4010301`
+
 ## 48 客户端 4.1.0.1（2026-12-06）：设备密钥、停用书源、目录缓存合并、PDF 不跨端、ReaderProvider 权限
 
 - 版本：服务端 `4.0.25 → 4.0.27`，客户端 `4.1.0.1` / `4010001`（两仓共用，`D:\iot\VERSION` 同值）

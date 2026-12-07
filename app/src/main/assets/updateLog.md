@@ -12,6 +12,14 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/06（4.1.3.1）**
+
+* 仅同步服务端 `v4.1.1`–`v4.1.3`（`020ce1c`、`bfae22c`、`211d494`，服务端版本 `4.1.3`）：客户端代码零改动
+* 服务端修复：`/api/m/content` 对本地 md/电子书直接返回正文（`via: local-md | local-ebook`，附 `markdown`）；toc 合并改为按客户端回传顺序、URL 主键去重（忽略 `http(s)` 与尾斜杠），本地独有章按相邻位置插入；重启后未完成的 toc 任务重挂处理；同书 toc 任务复用（响应带 `reused:true`）；`deviceSecret` 宽限只对「未携带」生效，带错值立即 401 `device-secret-required`
+* 契约核对：`/api/m/*` 路径与参数、回传字段、任务类型与超时、错误码均未变；本端 `FnReaderRemote.toc()` 的合并顺序（任务目录 → 本机缓存 → 线上）与新版服务端口径一致，`X-Device-Secret` 仅在拿到密钥后附带，均无需调整
+* 沿用：4.1.0 的 `disabledSources`、toc 缓存合并回传、本地 PDF 不跨端、`/api/client/apk` 探测；4.0.27 设备密钥；`ReaderProvider` signature 级权限
+* 自检：badging 4.1.3.1（4010301）、apksigner 通过、无 debuggable、包内日志首条为本版；三包体积与 SHA256 见 dist 与基线 §0.3.13
+
 **2026/12/06（4.1.0.1）**
 
 * 跟进 FnReader `v4.1.0`（tag `cf1b90b`，`release(v4.1.0): batch enable, disabledSources, toc merge, offline lock, pdf sync skip, apk cache`；main `0817347` 为文档收尾）：`/api/m/sync` 新增 `disabledSources`；`toc` 任务改为目录缓存合并回传；本地 PDF 不再跨端同步；新增 `/api/client/apk`、`/api/client/apk/info`；书源批量启用与离线任务锁释放均在服务端
