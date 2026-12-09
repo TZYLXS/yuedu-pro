@@ -828,3 +828,11 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 契约核对：`server.js` 未改，`/api/m/*` 路径与参数、回传字段、鉴权、超时、错误码全部未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 无变化
 - 回传口径：无新增字段与任务类型；`toc`（18s 超时、双线程队列）、`content` 整章回传、封面契约、`409 needToc` 重试全部沿用 4.0.24.1
 - 客户端：零改动，仅版号 4.0.24.2 / `4002402`（同一服务端版本不重复使用 4.0.24.1，按构建位递增）
+
+## 51 客户端 5.0.0.1（2026-12-10）：叠版号对齐服务端 5.0.0，代码同 4.5.0.1
+
+- 上游不变：FnReader `v5.0.0` / main `d51494b`（服务端 `5.0.0`），与本轮 4.5.0.1 相同
+- 代码：零改动，与 4.5.0.1 同源构建，仅 versionName `5.0.0.1` / versionCode `5000001` 变化
+- 契约：`GET /api/m/client/update`（`?arch=`）、`GET /api/m/client/apk/<arch>` 与 4.5.0.1 完全一致；其余 `/api/m/*`、回传字段、软总线任务类型与超时、错误码未变
+- 用途：客户端版本号与服务端 `5.0.0` 对号，`/api/m/client/update` 返回的 `version` 与本版一致后，客户端会判定「已是最新」
+- 自检：badging 5.0.0.1（5000001）、apksigner 通过、无 debuggable、包内日志首条为本版

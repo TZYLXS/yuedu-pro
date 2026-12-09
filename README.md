@@ -14,8 +14,8 @@
 
 | 产物 | 适用设备 | 说明 |
 | --- | --- | --- |
-| `yuedu_pro_app_4.5.0.1-arm64.apk` | 2017 年后的手机 / 平板 / 电视盒子（绝大多数） | arm64-v8a，64 位原生库 |
-| `yuedu_pro_app_4.5.0.1-armv7.apk` | 老一些的 32 位设备、部分低端盒子 | armeabi-v7a，兼容性优先 |
+| `yuedu_pro_app_5.0.0.1-arm64.apk` | 2017 年后的手机 / 平板 / 电视盒子（绝大多数） | arm64-v8a，64 位原生库 |
+| `yuedu_pro_app_5.0.0.1-armv7.apk` | 老一些的 32 位设备、部分低端盒子 | armeabi-v7a，兼容性优先 |
 
 不确定选哪个：先装 arm64，闪退或提示「应用未安装」再换 armv7。
 两者 Java 侧完全一致，只差 APK 里打包的原生库（.so）。
@@ -28,7 +28,7 @@
 | --- | --- |
 | 包名 / 应用名 | `io.legado.pro` / 阅读Pro |
 | minSdk / targetSdk | 24 / 33 |
-| versionCode | 4000501（4.5.0.1） |
+| versionCode | 5000001（5.0.0.1） |
 | 签名 | v1 (JAR) + v2 都在包里。`jarsigner -verify` 对 v1 报「jar 已验证」；`apksigner` 在 minSdk ≥ 24 时只校验 v2，会把 v1 显示成 false |
 | 依赖底座 | Legado `3.23.110211` |
 
@@ -191,7 +191,7 @@
 | targetSdk | 33 | 30 |
 | 4.4 兼容补丁 | 保留但不再触发（TLS1.2 兜底、TTS 三参、PFD 回退等） | 全局生效 |
 
-两者可以同时装在一台设备上，书源与书架各自独立。两仓共用版本号（当前 4.5.0.1 / 4000501，中继版本，功能已对齐服务端 5.0.0）。本版 4.5.0.1 跟进 FnReader `v4.1.4`（`546d3b4`）与 `v5.0.0`（`d51494b`，main 同提交），服务端升到 `5.0.0`：新增 `GET /api/m/client/update`（只读、免令牌，`?arch=arm64|armv7` 取单项，不带 `arch` 返回 `{variants:[...]}`，字段 `arch/name/version/file/size/sha256/url/fallback/checkedAt`）与服务端取包地址 `GET /api/m/client/apk/<arch>`（404 时 `code=arch|apk-unavailable`，服务端取不到时 `fallback` 指向 GitHub 原始资产）；客户端新增「检查客户端更新」入口，展示服务端版本、本机版本、包名、体积、SHA256 与下载地址，「下载安装包」交给系统浏览器，不自建 FileProvider 与安装权限；4.x 服务端没有该端点，客户端只提示「服务端低于 5.0.0」并保持原行为。同时补上未单独发版的 4.1.4：`safeUserDir` 改为先放行显式允许根（自身数据目录、`dataDir/downloads`、`downloadDir`）再判 `/@app` 黑名单，fnOS `/volN/@appdata` 路径在「首次确认缓存位置」不再被误拒，该修复全在服务端。上一版 4.1.3.1 仅同步服务端 4.1.1–4.1.3（`/api/m/content` 本地正文直返、toc 合并按回传顺序与 URL 主键去重、重启后 toc 任务重挂、`deviceSecret` 宽限收紧），`/api/m/*` 契约未变，客户端代码零改动。上一版 4.1.0.1 跟随 FnReader 4.1.0（tag `cf1b90b`，main `0817347`）：`/api/m/sync` 新增 `disabledSources`，软总线派发前跳过停用书源；`toc` 任务改为目录缓存合并回传（payload 带 `chapters` 与 `mode=cache-merge`，客户端回传并集 `merged:true`）；本地 PDF 不再跨端同步（`skippedPdf`）；服务端新增 `/api/client/apk`、`/api/client/apk/info` 缓存客户端 APK（本版未接 UI，仍从 GitHub Releases 安装）。4.0.27 的设备密钥认证软总线新增设备密钥认证——首次领任务时服务端签发 `deviceSecret` 且只回一次，客户端落盘后领任务与回传结果都带 `X-Device-Secret`，7 天宽限期过后缺失或密钥不符返回 401 `device-secret-required`，届时本端提示到网页端「设置 → 软总线」删设备重连；状态持久化、事件驱动长轮询、`bus-http.js` 解绑与 4.0.26 的目录分段/书架搜索范围均在服务端与网页端，`/api/m/*` 其余契约未变。上一版 4.0.25.1 跟随 FnReader 4.0.25（tag `5509d82`，main `3a5c126`，代码树仅 `docs/API接口清单.md` +7/−1，`/api/m/*` 契约未变）：`?token=` 查询串令牌收紧为只对 `/api/m/*` 旧客户端保留，静态页面加 CSP `frame-ancestors 'self'` 与 `nosniff`、`Referrer-Policy`，令牌不再出现在网页查询串；本端联网层全部走 `X-Api-Token`，仅 `sources.json`、`booksource` 两个 `/api/m/*` 接口用 `?token=`，与收紧兼容，未改联网代码。同时收口封面源迁移：优书网封面接口停用，默认规则改豆瓣 `subject_suggest`（作者名模糊匹配、无命中取首条、`/s/public/` 换 `/l/public/`、带 `Referer`），旧 yousuu 缓存自动迁移，`doubanio.com` 图床补 Referer 规避 418。封面契约沿用 4.0.20.1，`409 needToc` 沿用 4.0.18.1。
+两者可以同时装在一台设备上，书源与书架各自独立。两仓共用版本号（当前 5.0.0.1 / 5000001，本版由 4.5.0.1 叠版号而来，功能已对齐服务端 5.0.0）。本版 5.0.0.1 跟进 FnReader `v4.1.4`（`546d3b4`）与 `v5.0.0`（`d51494b`，main 同提交），服务端升到 `5.0.0`：新增 `GET /api/m/client/update`（只读、免令牌，`?arch=arm64|armv7` 取单项，不带 `arch` 返回 `{variants:[...]}`，字段 `arch/name/version/file/size/sha256/url/fallback/checkedAt`）与服务端取包地址 `GET /api/m/client/apk/<arch>`（404 时 `code=arch|apk-unavailable`，服务端取不到时 `fallback` 指向 GitHub 原始资产）；客户端新增「检查客户端更新」入口，展示服务端版本、本机版本、包名、体积、SHA256 与下载地址，「下载安装包」交给系统浏览器，不自建 FileProvider 与安装权限；4.x 服务端没有该端点，客户端只提示「服务端低于 5.0.0」并保持原行为。同时补上未单独发版的 4.1.4：`safeUserDir` 改为先放行显式允许根（自身数据目录、`dataDir/downloads`、`downloadDir`）再判 `/@app` 黑名单，fnOS `/volN/@appdata` 路径在「首次确认缓存位置」不再被误拒，该修复全在服务端。上一版 4.1.3.1 仅同步服务端 4.1.1–4.1.3（`/api/m/content` 本地正文直返、toc 合并按回传顺序与 URL 主键去重、重启后 toc 任务重挂、`deviceSecret` 宽限收紧），`/api/m/*` 契约未变，客户端代码零改动。上一版 4.1.0.1 跟随 FnReader 4.1.0（tag `cf1b90b`，main `0817347`）：`/api/m/sync` 新增 `disabledSources`，软总线派发前跳过停用书源；`toc` 任务改为目录缓存合并回传（payload 带 `chapters` 与 `mode=cache-merge`，客户端回传并集 `merged:true`）；本地 PDF 不再跨端同步（`skippedPdf`）；服务端新增 `/api/client/apk`、`/api/client/apk/info` 缓存客户端 APK（本版未接 UI，仍从 GitHub Releases 安装）。4.0.27 的设备密钥认证软总线新增设备密钥认证——首次领任务时服务端签发 `deviceSecret` 且只回一次，客户端落盘后领任务与回传结果都带 `X-Device-Secret`，7 天宽限期过后缺失或密钥不符返回 401 `device-secret-required`，届时本端提示到网页端「设置 → 软总线」删设备重连；状态持久化、事件驱动长轮询、`bus-http.js` 解绑与 4.0.26 的目录分段/书架搜索范围均在服务端与网页端，`/api/m/*` 其余契约未变。上一版 4.0.25.1 跟随 FnReader 4.0.25（tag `5509d82`，main `3a5c126`，代码树仅 `docs/API接口清单.md` +7/−1，`/api/m/*` 契约未变）：`?token=` 查询串令牌收紧为只对 `/api/m/*` 旧客户端保留，静态页面加 CSP `frame-ancestors 'self'` 与 `nosniff`、`Referrer-Policy`，令牌不再出现在网页查询串；本端联网层全部走 `X-Api-Token`，仅 `sources.json`、`booksource` 两个 `/api/m/*` 接口用 `?token=`，与收紧兼容，未改联网代码。同时收口封面源迁移：优书网封面接口停用，默认规则改豆瓣 `subject_suggest`（作者名模糊匹配、无命中取首条、`/s/public/` 换 `/l/public/`、带 `Referer`），旧 yousuu 缓存自动迁移，`doubanio.com` 图床补 Referer 规避 418。封面契约沿用 4.0.20.1，`409 needToc` 沿用 4.0.18.1。
 
 ## 构建
 

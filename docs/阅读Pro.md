@@ -84,14 +84,14 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
-## 4.5.0.1（versionCode 4000501，中继版本）：接入 /api/m/client/update，客户端更新改走服务端
+## 5.0.0.1（versionCode 5000001，叠版号）：接入 /api/m/client/update，客户端更新改走服务端
 
-- 版本：服务端 `5.0.0` → 客户端 `4.5.0.1` / `4000501`（两仓共用，`D:\iot\VERSION` 同值），并补上未单独发版的 4.1.4
+- 版本：服务端 `5.0.0` → 客户端 `5.0.0.1` / `5000001`（两仓共用，`D:\iot\VERSION` 同值），并补上未单独发版的 4.1.4；本版由 4.5.0.1 叠版号而来，代码与之相同
 - 上游：FnReader tag `v4.1.4`（`546d3b4`）与 `v5.0.0`（`d51494b`，main 同提交）
 - 契约新增：`GET /api/m/client/update`，只读免令牌；`?arch=arm64|armv7` 取单项，不带 `arch` 返回 `{variants:[...]}`；单项字段 `arch/name/version/file/size/sha256/url/fallback/checkedAt`；下载走 `GET /api/m/client/apk/<arch>`（二进制，404 时 `code=arch|apk-unavailable`）
 - 代码改动：`FnReaderRemote.clientUpdate()` 兼容单项与 variants 两种形态，404 视为「旧服务端」返回 null；设置页工具区新增「检查客户端更新」，显示服务端版本 / 本机版本 / 包名 / 体积 / SHA256 / 下载地址，「下载安装包」交给系统浏览器（不自建 FileProvider，不申请安装权限）
 - 4.1.4 服务端修复：`safeUserDir()` 先放行显式允许根（自身数据目录、`dataDir/downloads`、`downloadDir`），再判 `/@app` 黑名单；fnOS `/volN/@appdata` 首次确认缓存位置不再被误拒，客户端无改动
-- 自检：badging 4.5.0.1（4000501）、apksigner 通过、无 debuggable、包内日志首条为本版；三包体积与 SHA256 见 dist 与基线 §0.3.14
+- 自检：badging 5.0.0.1（5000001）、apksigner 通过、无 debuggable、包内日志首条为本版；三包体积与 SHA256 见 dist 与基线 §0.3.14
 
 ## 4.1.3.1（versionCode 4010301）：仅同步服务端 4.1.1–4.1.3，客户端零改动
 
@@ -215,12 +215,12 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 改法：新增 `allowedUploadExts(info)`，优先解析服务端 `formats`（`removePrefix(".")` + 小写），空则回落 `LOCAL_UPLOAD_EXTS`；校验改用 `allowed`，拒绝提示按实际清单拼接
 - 版本：服务端 `4.0.5`（未变）→ 客户端 `4.0.5.2` / versionCode `4000502`
 
-## 4.0.5.1（versionCode 4000501）：跟进 §18 鉴权与访问模式
+## 4.0.5.1（versionCode 5000001）：跟进 §18 鉴权与访问模式
 
 - 上游 `v4.0.3` → `v4.0.4` → `v4.0.5`（main `b584ce3`，2026-11-29T21:45:30Z）；`docs/APP同步接口.md` 49,875 → 50,870 B（`8CEC784F…2E11356B18819EB3`），新增 §18「鉴权与访问模式（4.0.3+）」；`docs/软总线路由与权重.md` 7,111 B、`docs/AI构建指南.md` 13,563 B 与上版逐字节一致
 - §18 要点：默认 `accessMode=wan`（除 `/api/health`、`/api/login`、`/api/connect/pair` 外都要令牌或登录 cookie）；`lan` 模式仅私网免登录；`GET /api/config` 不再返回 `uploadToken`，改读 `GET /api/secrets`；`/api/m/ebook/upload` 只认 `X-Upload-Token`/`?token=`；`POST /api/config` 白名单；CORS 只放行同源
 - 客户端：`FnReaderRemote.explain()` 增加 401 登录门禁分支；传书 `.nb` 被服务端转 md 时回显新文件名
-- 版本：服务端 `4.0.5` → 客户端 `4.0.5.1` / versionCode `4000501`
+- 版本：服务端 `4.0.5` → 客户端 `4.0.5.1` / versionCode `5000001`
 
 ## 4.0.2.1（versionCode 4000201）：跟进 §17.9 扫码接入
 
