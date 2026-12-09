@@ -783,6 +783,14 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 契约核对：`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/cover`、`/api/m/bus` 与 4.0.20 逐行一致；`/api/m/books` 仍返回 `{ok,added,updated,bound,pending,skippedDeleted,total}`，`/api/m/progress/batch` 仍返回 `{ok,updated,bound,pending,skippedDeleted,total,missing}`，仅服务端内部改写 `progress.json` 并对新建书预热目录；`/api/toc` 的 `tocAt`/`stale` 只影响 Web 端
 - 回传口径：无新增字段与任务类型；客户端 `toc` 任务（18s 超时、独立双线程队列）可直接接住 4.0.23/4.0.24 下发与预热的目录任务；`content` 仍整章回传，不带 `p0`/`pn`
 - 客户端：零改动，仅版号 4.0.24.1 / `4002401`；封面契约与 `409 needToc` 重试沿用 4.0.20.1 / 4.0.18.1
+## 50 客户端 4.5.0.1（2026-12-10）：接入 /api/m/client/update，客户端更新走服务端
+
+- 上游：FnReader `v4.1.4`（`546d3b4`）与 `v5.0.0`（`d51494b`，main 同提交，服务端 `5.0.0`）；本版一并补上未单独发版的 4.1.4
+- 新增只读端点：`GET /api/m/client/update`，免令牌，`?arch=arm64|armv7|a4` 取单项、不带 `arch` 返回 `{variants:[...]}`；单项字段 `arch/name/version/file/size/sha256/url/fallback/checkedAt`，取包失败时单项带 `error`
+- 取包：`GET /api/m/client/apk/<arch>` 返回 `application/vnd.android.package-archive`；未知架构 404 `code=arch`，取不到包 404 `code=apk-unavailable`，内部异常 500
+- 客户端行为：设置页「检查客户端更新」调用该端点，比对服务端版本与本机 `versionName`，展示体积与 SHA256；下载交给系统浏览器，不申请安装权限；服务端 404 视为低于 5.0.0，不做自动升级
+- 兼容：`/api/m/*` 其余路径、回传字段、软总线任务类型与超时、错误码均未变；4.1.4 的 `safeUserDir` 修复全在服务端（显式允许根先放行，再判 `/@app` 黑名单），客户端零改动
+
 ## 49 客户端 4.1.3.1（2026-12-06）：仅同步服务端 4.1.1–4.1.3，契约无变化
 
 - 版本：服务端 `4.1.3`，客户端 `4.1.3.1` / `4010301`（两仓共用，`D:\iot\VERSION` 同值）

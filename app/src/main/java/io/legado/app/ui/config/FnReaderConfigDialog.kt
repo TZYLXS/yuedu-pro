@@ -3,6 +3,7 @@ package io.legado.app.ui.config
 import android.content.DialogInterface
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.text.InputType
@@ -19,6 +20,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SwitchCompat
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
+import io.legado.app.constant.AppConst
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
@@ -151,6 +153,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     private var tvServerValue: TextView? = null
     private var tvTokenValue: TextView? = null
     private var tvTocSummary: TextView? = null
+    private var tvClientUpdate: TextView? = null
     private var tvTreSummary: TextView? = null
 
     private var swBridge: SwitchCompat? = null
@@ -204,6 +207,7 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         tvServerValue = null
         tvTokenValue = null
         tvTocSummary = null
+        tvClientUpdate = null
         tvTreSummary = null
         swBridge = null
         swToc = null
@@ -271,6 +275,9 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
         }
         row("传书到飞牛", "把本机 md / nb / pdf / mobi / azw3 / epub / txt 直接推上去", "nb 由客户端转 md 再传，不用服务端兜底") {
             pickEbookFile.launch(UPLOAD_MIMES)
+        }
+        tvClientUpdate = row("检查客户端更新", "问服务端要最新安装包，比本机版本号", "5.0.0+：/api/m/client/update，取不到时仍可走 GitHub") {
+            checkClientUpdate()
         }
     }
 
@@ -1930,6 +1937,72 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             toastOnUi("没有可用的浏览器：${e.localizedMessage}")
         }
     }
+    // ---------------- 客户端更新（5.0.0 起） ----------------
+
+    /**
+     * 5.0.0：服务端把客户端包缓存在 dataDir/cache/client-apk 下，客户端更新默认走
+     * /api/m/client/update（?arch=arm64|armv7）；服务端取不到包时返回 fallback（GitHub 原始下载地址）。
+     * 这里只做查询与展示，下载交给系统浏览器/下载器，不自建 FileProvider、不申请安装权限。
+     */
+    private fun checkClientUpdate() {
+        val base = serverBase() ?: run {
+            toastOnUi("先在「服务器地址」里填飞牛地址")
+            return
+        }
+        if (!startAction("检查客户端更新")) return
+        setStatus("正在向服务端查询最新客户端…")
+        execute { FnReaderRemote.clientUpdate(base, token(), clientArch()) }
+            .onSuccess { info ->
+                if (info == null) {
+                    setStatus("服务端没有 /api/m/client/update（低于 5.0.0），未取到客户端更新")
+                    tvClientUpdate?.text = "服务端低于 5.0.0，无更新接口"
+                    return@onSuccess
+                }
+                val local = AppConst.appInfo.versionName
+                setStatus(buildClientUpdateText(info, local))
+                tvClientUpdate?.text =
+                    if (info.ok) "服务端 ${info.version.ifEmpty { "未知" }}\n本机 $local"
+                    else "取包失败：${info.error}"
+                showClientUpdate(info, local)
+            }
+            .onError { e ->
+                setStatus("查询失败：${FnReaderRemote.describeError(e)}")
+            }
+    }
+
+    /** 服务端 variants 的 arch 取值 */
+    private fun clientArch(): String = if (Build.SUPPORTED_ABIS.any { it.contains("arm64", true) }) "arm64" else "armv7"
+
+    private fun buildClientUpdateText(info: FnReaderRemote.ClientUpdate, local: String): String {
+        if (!info.ok) {
+            return "服务端取包失败：${info.error.ifEmpty { "未知原因" }}"
+        }
+        val sizeText = if (info.size > 0) String.format("%.1f MB", info.size / 1048576.0) else "未知"
+        return buildString {
+            appendLine("架构：${info.name.ifEmpty { info.arch }}")
+            appendLine("服务端版本：${info.version.ifEmpty { "未知" }}")
+            appendLine("本机版本：$local")
+            appendLine("包名：${info.file.ifEmpty { "-" }}")
+            appendLine("体积：$sizeText")
+            if (info.sha256.isNotEmpty()) appendLine("SHA256：${info.sha256}")
+            append("下载地址：${info.url}")
+        }
+    }
+
+    private fun showClientUpdate(info: FnReaderRemote.ClientUpdate, local: String) {
+        val same = info.version.isNotEmpty() && info.version == local
+        alert("客户端更新") {
+            setMessage(
+                if (same) "本机已是最新（$local）。\n\n${buildClientUpdateText(info, local)}"
+                else buildClientUpdateText(info, local)
+            )
+            if (info.ok) {
+                positiveButton("下载安装包") { openInBrowser(info.url) }
+            }
+            setCancelable(true)
+        }
+    }
+
 
     // ---------------- 网络请求 ----------------
 

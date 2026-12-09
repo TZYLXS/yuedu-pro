@@ -986,6 +986,63 @@ object FnReaderRemote {
             else -> "配对失败（HTTP $code）${body.take(80)}"
         }
     }
+    /** 客户端安装包信息：服务端 /api/m/client/update 的单项（5.0.0 起） */
+    data class ClientUpdate(
+        val arch: String,
+        val name: String,
+        val version: String,
+        val file: String,
+        val size: Long,
+        val sha256: String,
+        val url: String,
+        val error: String = ""
+    ) {
+        val ok: Boolean get() = error.isEmpty() && url.isNotEmpty()
+    }
+
+    /**
+     * 5.0.0 起：服务端把 Android 客户端三包缓存到自己的 dataDir/cache/client-apk 下，
+     * GET /api/m/client/update?arch=ARCH 取单项，不带 arch 返回 {variants:[...]}，两种都兼容。
+     * 返回值带 url（服务端下载地址）与 fallback（GitHub 原始地址）。
+     * 4.x 服务端没有这个端点，404 时返回 null，界面据此提示「服务端版本低」。
+     */
+    suspend fun clientUpdate(base: String, token: String, arch: String): ClientUpdate? =
+        withContext(Dispatchers.IO) {
+            val root = normalizeBase(base)
+            if (root.isEmpty()) return@withContext null
+            val query = if (arch.isEmpty()) "" else "?arch=${URLEncoder.encode(arch, "UTF-8")}"
+            val pair = runCatching {
+                fetch("GET", "$root/api/m/client/update$query", token, readTimeoutMs = 30000)
+            }.getOrNull() ?: return@withContext null
+            if (pair.first == 404) return@withContext null
+            val obj = runCatching { JSONObject(pair.second) }.getOrNull()
+                ?: return@withContext null
+            val one = obj.optJSONArray("variants")?.let { arr ->
+                (0 until arr.length())
+                    .mapNotNull { arr.optJSONObject(it) }
+                    .firstOrNull { it.optString("arch") == arch }
+                    ?: arr.optJSONObject(0)
+            } ?: obj
+            val rawUrl = one.optString("url")
+            // 服务端给的是 /api/m/client/apk/<arch>，拼回带端口与挂载前缀的完整地址
+            val fullUrl = when {
+                rawUrl.isEmpty() -> ""
+                rawUrl.startsWith("http://", true) || rawUrl.startsWith("https://", true) -> rawUrl
+                else -> root.trimEnd('/') + "/" + rawUrl.trimStart('/')
+            }
+            ClientUpdate(
+                arch = one.optString("arch", arch),
+                name = one.optString("name"),
+                version = one.optString("version"),
+                file = one.optString("file"),
+                size = one.optLong("size", 0L),
+                sha256 = one.optString("sha256"),
+                url = fullUrl,
+                error = one.optString("error")
+            )
+        }
+
+
     private fun request(
         method: String,
         url: String,
