@@ -845,3 +845,14 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - `GET /api/m/client/apk/<arch>`：缓存在且非空 → 200 二进制；否则 503 `{error, code:"apk-downloading", status:{...}}`；架构非法 → 404 `code=arch`
 - 兼容：4.x 服务端无该端点（404），客户端提示「服务端低于 5.0.0」；5.0.0 服务端旧语义（404 `apk-unavailable`）仍按失败处理
 - 自测：① 服务端首次查询返回 downloading → 客户端轮询后拿到 version；② 断网或 GitHub 限流时显示 error/retryAfter，并保留 GitHub 直链；③ 缓存命中后 version 与本机一致时提示「已是最新」
+
+
+## 53 客户端 5.1.3.1（2026-12-14）：跟进服务端 5.1.2 局域网写鉴权与 5.1.3 客户端包定时刷新
+
+- 上游：FnReader `v5.1.2`（`8dac00b`）、`v5.1.3`（`acba6c8`，main 同提交），服务端 `legado-web/manifest` `5.1.1` → `5.1.3`
+- 鉴权变更（5.1.2）：`accessGate` 的局域网免登录条件由 `mode==='lan' && isPrivateClient(req)` 改为再叠加 `!mutating`，`mutating = POST/PUT/PATCH/DELETE`。局域网内读接口（`/api/m/info`、`/api/m/sync`、`/api/m/toc`、`/api/m/content`、`/api/m/client/update`）仍免令牌，写接口必须带 `X-Api-Token` 或 `fr_token` 登录 cookie
+- 401 语义：局域网缺令牌 → `{ok:false,status:401,error:"仅允许局域网访问"}`；广域网仍是「需要登录或令牌」。客户端 `explain()` 据此新增分支，提示到网页端「设置 → 手机接入」复制访问令牌；回传入口原本就强制校验令牌，流程不变
+- 安全加固（服务端内部，回传契约不变）：`realOrResolve` 在叶子不存在时回溯最近已存在祖先做 realpath 再拼回、`dav.safeJoin` 改 `path.relative` 边界、更新包安装前复制到 `updates/.install` 隔离（防 TOCTOU）、下载前 `accessSync(R_OK)`，下载 404 文案改为「文件不存在或当前服务无权读取」
+- 客户端包接口：5.1.3 在 `client-apk.js` 增加 `startScheduler`（启动 1 分钟后首查，随后每 `CLIENT_APK_REFRESH_HOURS`（默认 6）小时整轮重跑）；`GET /api/m/client/update` 字段与 `GET /api/m/client/apk/<arch>` 的 200 / 503 `apk-downloading` / 404 `arch` 语义不变
+- 文档：`docs/APP同步接口.md` 本轮上游未改（只增 `docs/更新日志.md/.txt`），`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 未变
+- 自测：① 局域网不填令牌点「同步书架」→ 应提示补令牌而不是泛化「HTTP 401」；② 填令牌后回传正常；③ 局域网仅读检查客户端更新仍可用；④ 服务端 5.1.3 下轮询 `client/update` 仍能拿到 `version`

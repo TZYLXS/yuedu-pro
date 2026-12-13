@@ -84,6 +84,16 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 5.1.3.1（versionCode 5010301）：跟进服务端 5.1.2 安全加固与 5.1.3 客户端包定时刷新
+
+- 版本：服务端 `5.1.3` → 客户端 `5.1.3.1` / `5010301`（两仓共用）
+- 上游：FnReader `v5.1.2`（`8dac00b`）、`v5.1.3`（`acba6c8`，main 同提交），服务端 `legado-web/manifest` `5.1.1` → `5.1.3`
+- 服务端 5.1.2：`safe-path.realOrResolve` 在叶子不存在时回溯最近已存在祖先做 realpath 再拼回、`dav.safeJoin` 改 `path.relative` 边界判定、更新包安装前复制到 `updates/.install`（防 TOCTOU）、下载前 `accessSync(R_OK)`、`accessGate` 里局域网免登录收窄为 `!mutating`（POST/PUT/PATCH/DELETE 必须带令牌或登录 cookie）
+- 服务端 5.1.3：`client-apk.js` 增加 `startScheduler`（启动 1 分钟后首查、随后每 `CLIENT_APK_REFRESH_HOURS`（默认 6）小时整轮重跑），契约字段未变
+- 客户端改动：`FnReaderRemote.explain()` 新增 401「仅允许局域网访问」分支，提示用户补令牌；其余回传与轮询逻辑沿用 5.1.1.1
+- 文档：`docs/APP同步接口.md` 未变（上游本轮只增 `docs/更新日志.md/.txt`），`docs/飞牛书库接入.md`、`docs/app回传接受规范.md` 增补本轮鉴权口径
+- 自检：badging 5.1.3.1（5010301）、apksigner 通过、无 debuggable、包内日志首条为本版
+
 ## 5.1.1.1（versionCode 5010101）：跟进服务端 5.1.1 客户端包异步下发
 
 - 版本：服务端 `5.1.1` → 客户端 `5.1.1.1` / `5010101`（两仓共用）

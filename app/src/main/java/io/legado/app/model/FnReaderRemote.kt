@@ -1115,6 +1115,10 @@ object FnReaderRemote {
             code == 401 && (lower.contains("device-secret") || lower.contains("devicesecret")) ->
                 "本机设备密钥失效（服务端 4.0.27 起启用 X-Device-Secret 设备认证）：" +
                     "到网页端「设置 → 软总线」删掉这台设备后重连，服务端会重新签发密钥"
+            // 5.1.2 起局域网免登录只放开「读」：回传/写入仍要令牌，否则 401「仅允许局域网访问」
+            code == 401 && (lower.contains("局域网") || lower.contains("仅允许")) ->
+                "服务端 5.1.2 起局域网也只对读取免登录：同步书架/进度、封面与回传必须带令牌——" +
+                    "网页端「设置 → 手机接入」复制访问令牌，填到本页「访问令牌」"
             code == 401 || lower.contains("invalid token") || lower.contains("unauthorized") ->
                 "令牌不对或已被重置（FnReader 设置 → 手机接入 → 重置后，App 里要重新填）"
             code == 403 -> "令牌没有访问这个接口的权限（HTTP 403）"

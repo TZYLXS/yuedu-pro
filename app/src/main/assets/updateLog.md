@@ -12,6 +12,17 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/14（5.1.3.1）**
+
+* 跟进 FnReader `v5.1.2`（`8dac00b`）与 `v5.1.3`（`acba6c8`，main 同提交；上版基线 `v5.1.1` `6be34f5`），服务端 `legado-web/manifest` 由 `5.1.1` 升到 `5.1.3`
+* 服务端 5.1.2：路径安全加固——叶子不存在时回溯最近已存在祖先做 realpath 再拼回缺失段、WebDAV `safeJoin` 改 `path.relative` 边界判定、更新包安装前先复制到 `updates/.install` 隔离（防 TOCTOU）、下载前 `accessSync(R_OK)` 检查读权限，并把「局域网免登录」收窄为仅非写请求
+* 服务端 5.1.3：`client-apk.js` 新增 `startScheduler`，启动 1 分钟后先查一次，之后每 6 小时（`CLIENT_APK_REFRESH_HOURS` 可调）对全部架构重跑下载，版本变化才重缓存
+* 契约：`GET /api/m/client/update`、`GET /api/m/client/apk/<arch>` 字段与状态码（200 / 503 `apk-downloading` / 404 `arch`）未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 本轮均未改
+* 客户端改动：`FnReaderRemote.explain()` 新增 401 分支——服务端返回「仅允许局域网访问」时提示「5.1.2 起局域网只对读取免登录，同步书架/进度、封面与回传必须带令牌，到网页端设置 → 手机接入复制访问令牌」；写入入口原本就强制校验令牌，无需改流程
+* Pro 差异：`clientArch()` 仍按 `SUPPORTED_ABIS` 判 `arm64` / `armv7`
+* 自检：badging 5.1.3.1（5010301）、apksigner 通过、无 debuggable、包内日志首条为本版；体积与 SHA256 见 dist
+
+
 **2026/12/14（5.1.1.1）**
 
 * 跟进 FnReader `v5.1.1`（`6be34f5`，main 同提交；上一版基线为 `v5.0.0` `d51494b`），服务端 `legado-web/manifest` 从 `5.0.0` 升到 `5.1.1`
