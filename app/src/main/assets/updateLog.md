@@ -12,6 +12,17 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/14（5.2.0.1）**
+
+* 跟进 FnReader `v5.2.0`（`c99c685`，main 同提交；上版基线 `v5.1.3` `acba6c8`），服务端 `legado-web/manifest` 由 `5.1.3` 升到 `5.2.0`；本版是 5.1.4～5.2.0 的累计提交
+* 服务端 5.1.4：软总线调度优先 X86——`remote.js` 的 `pending()` 新增「Android 设备在存在在线 X86 桌面设备时直接返回空队列」，Android 仅在全部 X86 离线时兜底；`busweights.js` 新增 `deviceKind` / `isAndroidDevice` / `hasX86Online`
+* 服务端 5.1.5～5.1.10：Web UI 新增「缓存任务」页与 `GET /api/toc/tasks`（服务端内部接口，不在 `/api/m/*` 契约内）、Kindle 书城主题入口、底部导航 5 项错位修复；5.2.0 为累计打包
+* 契约：`GET /api/m/remote/pending` 响应字段（`jobs` / `waitMs` / `serverTime` / `debug` / `deviceSecret` / `deviceSecretRequired` / `legacySecret`）与 `/api/m/bus`、其余 `/api/m/*` 路径参数、回传字段、鉴权、超时、错误码均未变，`bus-http.js` 本轮未改；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 未改
+* 客户端改动：`FnReaderConfigDialog.showBus()` 解析 `/api/bus` 设备清单时判断是否有在线 X86 桌面设备，命中就在面板末尾加一行「桌面端（X86）在线，本机作为 Android 设备只做离线兜底，暂不领新任务」，避免把「没任务」误判成连接故障
+* Pro 差异：`clientArch()` 仍按 `SUPPORTED_ABIS` 判 `arm64` / `armv7`
+* 自检：badging 5.2.0.1（5020001）、apksigner 通过、无 debuggable、包内日志首条为本版；体积与 SHA256 见 dist
+
+
 **2026/12/14（5.1.3.1）**
 
 * 跟进 FnReader `v5.1.2`（`8dac00b`）与 `v5.1.3`（`acba6c8`，main 同提交；上版基线 `v5.1.1` `6be34f5`），服务端 `legado-web/manifest` 由 `5.1.1` 升到 `5.1.3`

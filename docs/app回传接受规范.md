@@ -856,3 +856,12 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 客户端包接口：5.1.3 在 `client-apk.js` 增加 `startScheduler`（启动 1 分钟后首查，随后每 `CLIENT_APK_REFRESH_HOURS`（默认 6）小时整轮重跑）；`GET /api/m/client/update` 字段与 `GET /api/m/client/apk/<arch>` 的 200 / 503 `apk-downloading` / 404 `arch` 语义不变
 - 文档：`docs/APP同步接口.md` 本轮上游未改（只增 `docs/更新日志.md/.txt`），`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 未变
 - 自测：① 局域网不填令牌点「同步书架」→ 应提示补令牌而不是泛化「HTTP 401」；② 填令牌后回传正常；③ 局域网仅读检查客户端更新仍可用；④ 服务端 5.1.3 下轮询 `client/update` 仍能拿到 `version`
+## 54 客户端 5.2.0.1（2026-12-14）：跟进服务端 5.1.4 软总线优先 X86 与 5.2.0 缓存任务页
+
+- 上游：FnReader `v5.2.0`（`c99c685`，main 同提交），服务端 `legado-web/manifest` `5.1.3` → `5.2.0`；5.1.4～5.2.0 合并为一个 tag，累计提交
+- 调度变更（5.1.4）：`remote.js` 的 `pending()` 在处理某台设备的领任务请求时，先看在线设备里有没有 X86 桌面（`busweights.deviceKind` 按 `name/model/version` 匹配 `windows|x86|x64|desktop|macos|linux`）；若本机是 Android 且存在在线 X86，直接 `return []`，任务只在 X86 全部离线时才派给 Android 兜底
+- 回传口径：`GET /api/m/remote/pending` 响应字段（`jobs`/`waitMs`/`serverTime`/`debug`/`deviceSecret`/`deviceSecretRequired`/`legacySecret`）未变，`bus-http.js` 本轮未改；空队列是正常结果，不是错误，也不产生 401/5xx
+- 客户端改动：`FnReaderConfigDialog.showBus()` 读 `/api/bus` 的 `devices` 时判断是否有在线 X86，命中就在面板末尾追加「桌面端（X86）在线，本机作为 Android 设备只做离线兜底，暂不领新任务」，其余任务处理、超时、回传逻辑沿用 5.1.3.1
+- 服务端 Web UI（与客户端无关）：5.1.5 新增「缓存任务」页与 `GET /api/toc/tasks`（返回 `{tasks:[{bookUrl,name,origin,total,tocAt,via,status,device,jobId}],running}`，不属于 `/api/m/*` 契约）、5.1.6～5.1.10 入口改名与 Kindle 主题/底部导航修复
+- 文档：`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮均未改，仅 `docs/更新日志.md/.txt` 增加 5.1.4～5.2.0 条目
+- 自测：① 网页端软总线同时有 X86 与安卓在线时，安卓 `pending` 持续返回空 `jobs` 且面板出现调度提示；② X86 全部离线后安卓能重新领到 `search`/`toc`/`content` 任务；③ 只开安卓时领任务与回传与 5.1.3.1 一致；④ 服务端 `/api/toc/tasks` 只影响网页，不改变任何 `/api/m/*` 响应

@@ -84,6 +84,17 @@ DEX：6 个（`classes.dex` ~8.6MB、`classes2.dex` 仅 2.9KB、`classes3.dex` ~
 - 客户端：完成提示按真实状态分支（`duplicate` → 未重复上传；`sha1` 空 → 未入库、建议改传 `.md`），不再谎报可直接阅读
 - 版本：服务端 `4.0.8` → 客户端 `4.0.8.1` / versionCode `4000801`
 
+## 5.2.0.1（versionCode 5020001）：跟进服务端 5.2.0 软总线优先 X86 与缓存任务页
+
+- 版本：服务端 `5.2.0` → 客户端 `5.2.0.1` / `5020001`（两仓共用）
+- 上游：FnReader `v5.2.0`（`c99c685`，main 同提交），服务端 `legado-web/manifest` `5.1.3` → `5.2.0`；本版是 5.1.4～5.2.0 的累计提交
+- 服务端 5.1.4：`remote.js` 的 `pending()` 在 Android 设备上判断「是否存在在线 X86 桌面设备」，命中直接返回空队列，Android 仅在 X86 全部离线时兜底；`busweights.js` 新增 `deviceKind` / `isAndroidDevice` / `hasX86Online`
+- 服务端 5.1.5～5.1.10：Web UI 新增「缓存任务」页与 `GET /api/toc/tasks`（服务端内部接口，不属于 `/api/m/*`）、Kindle 书城主题入口、底部导航 5 项错位修复
+- 客户端改动：`FnReaderConfigDialog.showBus()` 解析 `/api/bus` 设备清单时识别在线 X86 桌面设备，命中则在面板末尾加一行「桌面端（X86）在线，本机作为 Android 设备只做离线兜底，暂不领新任务」
+- 契约：`GET /api/m/remote/pending` 响应字段与 `/api/m/bus`、其余 `/api/m/*` 路径参数、回传字段、鉴权、超时、错误码均未变，`bus-http.js` 未改
+- 文档：`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 均未改，上游只新增 `docs/更新日志.md/.txt`
+- 自检：badging 5.2.0.1（5020001）、apksigner 通过、无 debuggable、包内日志首条为本版
+
 ## 5.1.3.1（versionCode 5010301）：跟进服务端 5.1.2 安全加固与 5.1.3 客户端包定时刷新
 
 - 版本：服务端 `5.1.3` → 客户端 `5.1.3.1` / `5010301`（两仓共用）

@@ -1003,6 +1003,14 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                     append("\n")
                 }
                 if (isEmpty()) append("还没有设备报到：打开 ⑤ 手机解析待命后，这里会出现本机")
+                // 5.2 起服务端调度优先 X86（remote.js pending）：桌面端在线时 Android 设备不领新任务
+                val x86Online = (0 until devices.length()).any { i ->
+                    val d = devices.optJSONObject(i) ?: return@any false
+                    if (!d.optBoolean("online")) return@any false
+                    val s = (d.optString("name") + " " + d.optString("model") + " " + d.optString("version")).lowercase()
+                    listOf("windows", "win-", "desktop", "x86", "x64", "macos", "linux").any { s.contains(it) }
+                }
+                if (x86Online) append("\n调度：桌面端（X86）在线，本机作为 Android 设备只做离线兜底，暂不领新任务")
                 val pending = obj?.optInt("pending") ?: 0
                 if (pending > 0) append("\n排队中的任务：$pending")
             }
