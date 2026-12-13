@@ -12,6 +12,16 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/14（5.1.1.1）**
+
+* 跟进 FnReader `v5.1.1`（`6be34f5`，main 同提交；上一版基线为 `v5.0.0` `d51494b`），服务端 `legado-web/manifest` 从 `5.0.0` 升到 `5.1.1`
+* 服务端变更：`5.1.0` 出 x86 与 ARM64/x86 共存包、内置 Node22/26 双运行时，送审版同签名；`5.1.1` 修 Node22 兜底启动，自动补 `--experimental-sqlite`（Node26 仍为默认且不加实验参数）
+* 契约变更（`legado-web/app/server/src/client-apk.js`）：`GET /api/m/client/update` 改为「单飞下载 + 流式落盘 + 200MB 上限 + 30 分钟负缓存」，请求不再阻塞，首个响应通常是 `downloading=true` 且不带 `version`；`GET /api/m/client/apk/<arch>` 未就绪时由 404 `apk-unavailable` 改为 503 `apk-downloading`，并带 `status` 子对象
+* 客户端改动：`ClientUpdate` 增加 `fallback / cached / downloading / retryAfter` 字段；`clientUpdate()` 改为短轮询（最多 8 次、间隔 2.5 秒）等服务端 meta 落盘，遇到负缓存报错立即返回；设置页「检查客户端更新」按 ok / pending / error 三态提示，pending 提示「服务端正在后台下载安装包，稍后重试」，未取到包时「从 GitHub 下载」直接用 `fallback`
+* Pro 差异：`clientArch()` 仍按 `SUPPORTED_ABIS` 判 `arm64` / `armv7`
+* 自检：badging 5.1.1.1（5010101）、apksigner 通过、无 debuggable、包内日志首条为本版；体积与 SHA256 见 dist
+
+
 **2026/12/10（5.0.0.1）**
 
 * 本版只叠版号：客户端代码与 4.5.0.1 完全相同，版号对齐服务端 `5.0.0`（`5.0.0.1` / `5000001`），便于服务端 `/api/m/client/update` 比对版本

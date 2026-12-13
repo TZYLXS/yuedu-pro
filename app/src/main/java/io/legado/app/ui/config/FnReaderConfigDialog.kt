@@ -1960,9 +1960,12 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                 }
                 val local = AppConst.appInfo.versionName
                 setStatus(buildClientUpdateText(info, local))
-                tvClientUpdate?.text =
-                    if (info.ok) "服务端 ${info.version.ifEmpty { "未知" }}\n本机 $local"
-                    else "取包失败：${info.error}"
+                tvClientUpdate?.text = when {
+                    info.ok -> "服务端 ${info.version.ifEmpty { "未知" }}\n本机 $local"
+                    info.pending -> "服务端正在缓存安装包\n本机 $local"
+                    info.error.isNotEmpty() -> "取包失败：${info.error}"
+                    else -> "服务端暂未下发安装包\n本机 $local"
+                }
                 showClientUpdate(info, local)
             }
             .onError { e ->
@@ -1973,9 +1976,17 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     /** 服务端 variants 的 arch 取值 */
     private fun clientArch(): String = if (Build.SUPPORTED_ABIS.any { it.contains("arm64", true) }) "arm64" else "armv7"
 
+    /** 5.1.1 起服务端异步拉包：没缓存好时先给 downloading，30 分钟负缓存期间会带 error/retryAfter */
     private fun buildClientUpdateText(info: FnReaderRemote.ClientUpdate, local: String): String {
         if (!info.ok) {
-            return "服务端取包失败：${info.error.ifEmpty { "未知原因" }}"
+            return when {
+                info.pending -> "服务端正在后台下载安装包（首次约 1-2 分钟），稍后重试检查；也可直接用 GitHub 地址下载"
+                info.error.isNotEmpty() -> buildString {
+                    append("服务端取包失败：${info.error}")
+                    if (info.retryAfter > 0) append("（约 ${info.retryAfter} 秒后可重试）")
+                }
+                else -> "服务端还没有这个架构的安装包"
+            }
         }
         val sizeText = if (info.size > 0) String.format("%.1f MB", info.size / 1048576.0) else "未知"
         return buildString {
@@ -1985,19 +1996,23 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
             appendLine("包名：${info.file.ifEmpty { "-" }}")
             appendLine("体积：$sizeText")
             if (info.sha256.isNotEmpty()) appendLine("SHA256：${info.sha256}")
-            append("下载地址：${info.url}")
+            appendLine("下载地址：${info.url}")
+            if (info.fallback.isNotEmpty()) append("GitHub 原始地址：${info.fallback}")
         }
     }
 
     private fun showClientUpdate(info: FnReaderRemote.ClientUpdate, local: String) {
-        val same = info.version.isNotEmpty() && info.version == local
+        val same = info.ok && info.version.isNotEmpty() && info.version == local
         alert("客户端更新") {
             setMessage(
-                if (same) "本机已是最新（$local）。\n\n${buildClientUpdateText(info, local)}"
-                else buildClientUpdateText(info, local)
+                when {
+                    same -> "本机已是最新（$local）。\n\n${buildClientUpdateText(info, local)}"
+                    else -> buildClientUpdateText(info, local)
+                }
             )
-            if (info.ok) {
-                positiveButton("下载安装包") { openInBrowser(info.url) }
+            when {
+                info.ok -> positiveButton("下载安装包") { openInBrowser(info.url) }
+                info.fallback.isNotEmpty() -> positiveButton("从 GitHub 下载") { openInBrowser(info.fallback) }
             }
             setCancelable(true)
         }

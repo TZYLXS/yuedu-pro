@@ -10,6 +10,7 @@ import io.legado.app.data.entities.SearchBook
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.utils.HtmlFormatter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.json.JSONArray
@@ -986,7 +987,7 @@ object FnReaderRemote {
             else -> "配对失败（HTTP $code）${body.take(80)}"
         }
     }
-    /** 客户端安装包信息：服务端 /api/m/client/update 的单项（5.0.0 起） */
+    /** 客户端安装包信息：服务端 /api/m/client/update 的单项（5.0.0 起，5.1.1 起带异步状态） */
     data class ClientUpdate(
         val arch: String,
         val name: String,
@@ -995,9 +996,16 @@ object FnReaderRemote {
         val size: Long,
         val sha256: String,
         val url: String,
+        val fallback: String = "",
+        val cached: Boolean = true,
+        val downloading: Boolean = false,
+        val retryAfter: Int = 0,
         val error: String = ""
     ) {
-        val ok: Boolean get() = error.isEmpty() && url.isNotEmpty()
+        /** 服务端已有可下发的包 */
+        val ok: Boolean get() = error.isEmpty() && url.isNotEmpty() && version.isNotEmpty()
+        /** 5.1.1 起服务端改成异步拉包：还没缓存好时 meta 里没有 version，只带 downloading */
+        val pending: Boolean get() = error.isEmpty() && !ok && downloading
     }
 
     /**
@@ -1005,41 +1013,62 @@ object FnReaderRemote {
      * GET /api/m/client/update?arch=ARCH 取单项，不带 arch 返回 {variants:[...]}，两种都兼容。
      * 返回值带 url（服务端下载地址）与 fallback（GitHub 原始地址）。
      * 4.x 服务端没有这个端点，404 时返回 null，界面据此提示「服务端版本低」。
+     *
+     * 5.1.1 起服务端换成「单飞下载 + 流式落盘 + 负缓存」，请求不再阻塞：
+     * 首次查询一般只回 downloading=true、没有 version，这里短轮询几次等 meta 落盘。
      */
-    suspend fun clientUpdate(base: String, token: String, arch: String): ClientUpdate? =
+    suspend fun clientUpdate(
+        base: String,
+        token: String,
+        arch: String,
+        pollTimes: Int = 8,
+        pollIntervalMs: Long = 2500L
+    ): ClientUpdate? =
         withContext(Dispatchers.IO) {
             val root = normalizeBase(base)
             if (root.isEmpty()) return@withContext null
             val query = if (arch.isEmpty()) "" else "?arch=${URLEncoder.encode(arch, "UTF-8")}"
-            val pair = runCatching {
-                fetch("GET", "$root/api/m/client/update$query", token, readTimeoutMs = 30000)
-            }.getOrNull() ?: return@withContext null
-            if (pair.first == 404) return@withContext null
-            val obj = runCatching { JSONObject(pair.second) }.getOrNull()
-                ?: return@withContext null
-            val one = obj.optJSONArray("variants")?.let { arr ->
-                (0 until arr.length())
-                    .mapNotNull { arr.optJSONObject(it) }
-                    .firstOrNull { it.optString("arch") == arch }
-                    ?: arr.optJSONObject(0)
-            } ?: obj
-            val rawUrl = one.optString("url")
-            // 服务端给的是 /api/m/client/apk/<arch>，拼回带端口与挂载前缀的完整地址
-            val fullUrl = when {
-                rawUrl.isEmpty() -> ""
-                rawUrl.startsWith("http://", true) || rawUrl.startsWith("https://", true) -> rawUrl
-                else -> root.trimEnd('/') + "/" + rawUrl.trimStart('/')
+            var last: ClientUpdate? = null
+            for (i in 0..pollTimes) {
+                val pair = runCatching {
+                    fetch("GET", "$root/api/m/client/update$query", token, readTimeoutMs = 30000)
+                }.getOrNull() ?: return@withContext last
+                if (pair.first == 404) return@withContext null
+                val obj = runCatching { JSONObject(pair.second) }.getOrNull()
+                    ?: return@withContext last
+                val one = obj.optJSONArray("variants")?.let { arr ->
+                    (0 until arr.length())
+                        .mapNotNull { arr.optJSONObject(it) }
+                        .firstOrNull { it.optString("arch") == arch }
+                        ?: arr.optJSONObject(0)
+                } ?: obj
+                val rawUrl = one.optString("url")
+                // 服务端给的是 /api/m/client/apk/<arch>，拼回带端口与挂载前缀的完整地址
+                val fullUrl = when {
+                    rawUrl.isEmpty() -> ""
+                    rawUrl.startsWith("http://", true) || rawUrl.startsWith("https://", true) -> rawUrl
+                    else -> root.trimEnd('/') + "/" + rawUrl.trimStart('/')
+                }
+                val item = ClientUpdate(
+                    arch = one.optString("arch", arch),
+                    name = one.optString("name"),
+                    version = one.optString("version"),
+                    file = one.optString("file"),
+                    size = one.optLong("size", 0L),
+                    sha256 = one.optString("sha256"),
+                    url = fullUrl,
+                    fallback = one.optString("fallback"),
+                    cached = one.optBoolean("cached", true),
+                    downloading = one.optBoolean("downloading", false),
+                    retryAfter = one.optInt("retryAfter", 0),
+                    error = one.optString("error")
+                )
+                last = item
+                // 拿到包、或服务端明确报错（负缓存 30 分钟内不变），都不再等
+                if (!item.pending) return@withContext item
+                if (i < pollTimes) delay(pollIntervalMs)
             }
-            ClientUpdate(
-                arch = one.optString("arch", arch),
-                name = one.optString("name"),
-                version = one.optString("version"),
-                file = one.optString("file"),
-                size = one.optLong("size", 0L),
-                sha256 = one.optString("sha256"),
-                url = fullUrl,
-                error = one.optString("error")
-            )
+            last
         }
 
 

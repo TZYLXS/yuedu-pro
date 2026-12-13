@@ -836,3 +836,12 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 契约：`GET /api/m/client/update`（`?arch=`）、`GET /api/m/client/apk/<arch>` 与 4.5.0.1 完全一致；其余 `/api/m/*`、回传字段、软总线任务类型与超时、错误码未变
 - 用途：客户端版本号与服务端 `5.0.0` 对号，`/api/m/client/update` 返回的 `version` 与本版一致后，客户端会判定「已是最新」
 - 自检：badging 5.0.0.1（5000001）、apksigner 通过、无 debuggable、包内日志首条为本版
+
+## 52 客户端 5.1.1.1（2026-12-14）：跟进服务端 5.1.1 客户端包异步下发
+
+- 上游：FnReader `v5.1.0`（`5e2847f`）、`v5.1.1`（`6be34f5`，main 同提交），服务端 `legado-web/manifest` `5.0.0` → `5.1.1`（`platform=x86`，`changelog=5.1.1：修正 Node22 兜底启动…`）
+- 契约：`GET /api/m/client/update?arch=arm64|armv7|a4` 只读免令牌；响应单项字段 `arch / name / url / cached / downloading / startedAt? / version? / file? / size? / sha256? / fallback? / checkedAt? / error? / retryAfter?`。未缓存时没有 `version`、`file`、`size`、`sha256`，只有 `downloading=true`
+- 语义：服务端单飞下载（同一 arch 只跑一个任务）、流式落盘、200MB 上限、失败进 30 分钟负缓存（`error` + `retryAfter=1800`）；客户端应按 pending 轮询，不要当成取包失败
+- `GET /api/m/client/apk/<arch>`：缓存在且非空 → 200 二进制；否则 503 `{error, code:"apk-downloading", status:{...}}`；架构非法 → 404 `code=arch`
+- 兼容：4.x 服务端无该端点（404），客户端提示「服务端低于 5.0.0」；5.0.0 服务端旧语义（404 `apk-unavailable`）仍按失败处理
+- 自测：① 服务端首次查询返回 downloading → 客户端轮询后拿到 version；② 断网或 GitHub 限流时显示 error/retryAfter，并保留 GitHub 直链；③ 缓存命中后 version 与本机一致时提示「已是最新」
