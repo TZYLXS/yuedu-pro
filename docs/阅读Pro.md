@@ -668,3 +668,11 @@ token 存 `SharedPreferences`（`githubWishToken` / `githubWishLogin`），不�
 - 契约：`/api/m/*` 未变，`bus-http.js` / `busweights.js` / `remote.js` 零改动，软总线任务类型与超时不变，`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游未改
 - 客户端：无代码改动（`FnReaderConfigDialog.showBus()` 的 X86 调度提示沿用 5.2.0.1）
 - 自检（构建后核对）：badging `5.3.0.1`（`5030001`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条为本版
+
+## 5.3.0.2（versionCode 5030002）：修复「检查客户端更新」下载鉴权，改走内置下载器
+
+- 现象：在「接入 FnReader 服务器」里点「检查客户端更新」，查到新包后点「下载安装包」会跳到浏览器，页面上只显示 `{"error":"需要登录或令牌","needLogin":true}`（401）
+- 根因：服务端 `GET /api/m/client/update` 返回的下载地址是相对路径 `/api/m/client/apk/<arch>`，客户端拼成绝对地址后交给系统浏览器；浏览器不带 `X-Api-Token` 头，`accessMode=wan`（默认）下 `accessGate` 直接 401，返回体带 `needLogin:true`
+- 修复：`FnReaderConfigDialog.downloadClientApk()` 改用 App 内置 `DownloadManager` 发起请求，带 `X-Api-Token` 与 `X-Device-Id` 请求头（令牌只走请求头，不进 URL），下载落到 `Android/data/io.legado.pro/files/Download/<包名>`，通知栏点击即可安装；`DownloadManager` 被系统禁用或未填令牌时回退浏览器，并给 `/api/m/*` 地址补 `?token=`（服务端 5.x 对该路径仍保留查询参数令牌兼容）；GitHub `fallback` 直链行为不变
+- 服务端契约：未变（上游 main 仍为 `3819930` / `v5.3.0`，`/api/m/client/update`、`/api/m/client/apk/<arch>` 字段与鉴权规则不变），本版为纯客户端缺陷修复
+- 自检（构建后核对）：badging `5.3.0.2`（`5030002`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/16（5.3.0.2）**`

@@ -874,3 +874,11 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 回传口径：`GET /api/m/remote/pending` 响应字段（`jobs`/`waitMs`/`serverTime`/`debug`/`deviceSecret`/`deviceSecretRequired`/`legacySecret`）不变；`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync` 响应结构不变；`bus-http.js` 零改动
 - 文档：`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮均未改，仅 `docs/更新日志.md/.txt` 增加 5.2.1、5.3.0
 - 自测：① 服务端 5.3.0 下安卓端领任务/回传与 5.2.0.1 一致（`pending` 空队列为正常）；② 网页端开启 `preferRemote` 后客户端仍能正常回传结果；③ 书源被 Cloudflare 拦截时网页端提示冷却，客户端侧不出现新的 4xx/5xx；④ 5.2.0.1 的软总线 X86 调度提示在新服务端下仍正确显示
+
+## 56 客户端 5.3.0.2（2026-12-16）：修复「检查客户端更新」下载鉴权（纯客户端，`/api/m/*` 契约零变化）
+
+- 现象：App 内「接入 FnReader 服务器 → 检查客户端更新 → 下载安装包」跳到浏览器，页面只回 `{"error":"需要登录或令牌","needLogin":true}`（HTTP 401）
+- 根因：`GET /api/m/client/update` 返回的下载地址是相对路径 `/api/m/client/apk/<arch>`；客户端拼绝对地址后交给系统浏览器，浏览器不带 `X-Api-Token` 头，`accessGate` 在 `accessMode=wan`（默认）下直接 401，返回体带 `needLogin:true`
+- 客户端修复：新增 `FnReaderConfigDialog.downloadClientApk()`，用 App 内置 `DownloadManager` 带 `X-Api-Token` / `X-Device-Id` 请求头下载（令牌只走请求头，不进 URL，落 external files 的 Download 目录）；`DownloadManager` 被系统禁用或未填令牌时回退浏览器，并给 `/api/m/*` 地址补 `?token=`（服务端 `checkApiToken` 对该路径保留查询参数令牌兼容）
+- 回传口径：`/api/m/client/update`、`/api/m/client/apk/<arch>` 的字段与鉴权规则未改；`/api/m/remote/*`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 通道全部不变；`bus-http.js` / `remote.js` 零改动
+- 自测：① `accessMode=wan` 下点「下载安装包」走内置下载器，通知栏出现进度且不再出现 needLogin 页面；② 未填令牌或下载器不可用时回退浏览器仍能拿到包（URL 带 `?token=`）；③ `accessMode=lan` 下与旧版行为一致；④ 书架/进度/封面/书源/缓存/远程结果回传无变化

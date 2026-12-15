@@ -1,10 +1,13 @@
 package io.legado.app.ui.config
 
+import android.app.DownloadManager
+import android.content.Context
 import android.content.DialogInterface
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.util.Base64
@@ -21,6 +24,7 @@ import androidx.appcompat.widget.SwitchCompat
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.AppConst
+import io.legado.app.constant.AppLog
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
@@ -1950,7 +1954,8 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
     /**
      * 5.0.0：服务端把客户端包缓存在 dataDir/cache/client-apk 下，客户端更新默认走
      * /api/m/client/update（?arch=arm64|armv7）；服务端取不到包时返回 fallback（GitHub 原始下载地址）。
-     * 这里只做查询与展示，下载交给系统浏览器/下载器，不自建 FileProvider、不申请安装权限。
+     * 5.3.0.2 起下载改走 App 内置 DownloadManager（带 X-Api-Token 头）；旧版把地址丢给浏览器，
+     * 浏览器没有令牌头，广域网模式下服务端直接 401（needLogin:true），表现为「跳到要登录的网站」。
      */
     private fun checkClientUpdate() {
         val base = serverBase() ?: run {
@@ -2019,11 +2024,69 @@ class FnReaderConfigDialog : BaseDialogFragment(R.layout.dialog_fnreader_config)
                 }
             )
             when {
-                info.ok -> positiveButton("下载安装包") { openInBrowser(info.url) }
+                info.ok -> positiveButton("下载安装包") { downloadClientApk(info) }
                 info.fallback.isNotEmpty() -> positiveButton("从 GitHub 下载") { openInBrowser(info.fallback) }
             }
             setCancelable(true)
         }
+    }
+
+    /**
+     * 5.3.0.2：内置下载器下载客户端包。
+     * 服务端 /api/m/client/apk/<arch> 与其它 /api/m/ 接口一样要过访问门禁（accessMode=wan 时必须带令牌），
+     * 浏览器拿不到 X-Api-Token 头，只会返回 401 JSON（error=需要登录或令牌、needLogin=true）。
+     * 这里用 DownloadManager 带令牌头请求，令牌只走请求头不进 URL；通知栏点一下即可安装。
+     * DownloadManager 不可用（被系统禁用/无令牌）时回退浏览器，并给 /api/m/ 下的地址补 ?token=
+     * （服务端 5.x 对 /api/m/ 下的路径仍保留查询参数令牌的兼容）。
+     */
+    private fun downloadClientApk(info: FnReaderRemote.ClientUpdate) {
+        val url = info.url
+        if (url.isEmpty()) {
+            toastOnUi("服务端没给出下载地址")
+            return
+        }
+        val verText = info.version.ifEmpty { "最新" }
+        val fileName = info.file.ifEmpty { "FnReader-$verText-${info.arch}.apk" }
+        val ctx = requireContext()
+        val t = token()
+        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+        if (dm != null) {
+            val enqueued = runCatching {
+                val request = DownloadManager.Request(Uri.parse(url))
+                if (t.isNotEmpty()) request.addRequestHeader("X-Api-Token", t)
+                request.addRequestHeader("X-Device-Id", AppConst.androidId)
+                request.setMimeType("application/vnd.android.package-archive")
+                request.setTitle("FnReader 客户端 $verText")
+                request.setDescription("来自 FnReader 服务端，完成后点通知安装")
+                request.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                request.setDestinationInExternalFilesDir(
+                    ctx, Environment.DIRECTORY_DOWNLOADS, fileName
+                )
+                request.setAllowedOverMetered(true)
+                request.setAllowedOverRoaming(true)
+                dm.enqueue(request)
+            }
+            enqueued.getOrNull()?.let {
+                setStatus("已交给内置下载器：$fileName（完成后点通知安装）")
+                toastOnUi("开始下载 $fileName")
+                return
+            }
+            AppLog.put("FnReader 客户端更新内置下载失败，回退浏览器", enqueued.exceptionOrNull())
+        }
+        // 兜底：浏览器 + 查询参数令牌
+        setStatus("内置下载器不可用，改用浏览器下载：$fileName")
+        toastOnUi("内置下载器不可用，已用浏览器打开下载地址")
+        openInBrowser(withTokenQuery(url))
+    }
+
+    /** 浏览器兜底：服务端只对 /api/m/ 下的路径认 ?token=（其它路径只认 X-Api-Token 头） */
+    private fun withTokenQuery(url: String): String {
+        val t = token()
+        if (t.isEmpty() || !url.contains("/api/m/")) return url
+        val sep = if (url.contains('?')) '&' else '?'
+        return "$url$sep" + "token=" + Uri.encode(t)
     }
 
 

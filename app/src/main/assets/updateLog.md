@@ -12,6 +12,15 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/16（5.3.0.2）**
+
+* 修复「检查客户端更新」下载鉴权：此前查到新包后把 `/api/m/client/apk/<arch>` 直接丢给系统浏览器，浏览器不带 `X-Api-Token`，服务端 `accessMode=wan` 时 `accessGate` 返回 401 `{"error":"需要登录或令牌","needLogin":true}`，表现就是「跳转网站要求登录或令牌」
+* 客户端改动（Pro 与 A4 同步）：`FnReaderConfigDialog.downloadClientApk()` 改用 App 内置 `DownloadManager`，带 `X-Api-Token` 与 `X-Device-Id` 请求头，令牌只走请求头不进 URL，通知栏点一下即可安装
+* 兜底：`DownloadManager` 被系统禁用或无令牌时回退浏览器，并给 `/api/m/*` 地址补 `?token=`（服务端 5.x 对 `/api/m/*` 仍保留查询参数令牌兼容）；GitHub 直链兜底不变
+* 服务端契约未变：上游 main 仍为 `3819930`（`v5.3.0`），`/api/m/client/update`、`/api/m/client/apk/<arch>` 的参数与返回字段、鉴权规则均未变；本版为纯客户端缺陷修复
+* Pro 差异：`clientArch()` 仍按 `SUPPORTED_ABIS` 判 `arm64` / `armv7`
+* 自检：编译、签名与包内日志校验通过；真机点按需在有 `accessMode=wan` 的服务端上复核一次
+
 **2026/12/15（5.3.0.1）**
 
 * 跟进 FnReader `v5.3.0`（`3819930`，main 同提交；上版基线 `v5.2.0` `c99c685`），服务端 `legado-web/manifest` 由 `5.2.0` 升到 `5.3.0`；本版仅同步服务端版本，无客户端代码改动
