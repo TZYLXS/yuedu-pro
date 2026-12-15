@@ -12,6 +12,15 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/15（5.3.0.1）**
+
+* 跟进 FnReader `v5.3.0`（`3819930`，main 同提交；上版基线 `v5.2.0` `c99c685`），服务端 `legado-web/manifest` 由 `5.2.0` 升到 `5.3.0`；本版仅同步服务端版本，无客户端代码改动
+* 服务端变更（全部在服务端与网页端）：新增 `preferRemote` 配置项（默认 `false`，开启后搜索/目录/正文优先派发给软总线上的独立解析引擎，失败再回退本机）；`util.js` 新增 `isChallengeResponse`，书源返回 Cloudflare/风控/人机验证页时抛内部错误码 `SOURCE_CHALLENGE`，并按书源冷却 30 分钟；新增安装向导 `install-wizard.cjs`、`wizard/install`、`cmd/install_callback` 非阻塞安装回调与 `libatomic` 探测
+* 契约：`/api/m/*` 路径、参数、回传字段、鉴权、超时、错误码与软总线任务类型均未变；`bus-http.js`、`busweights.js`、`remote.js` 本轮零改动，`GET /api/m/remote/pending` 响应字段沿用 5.2.0
+* 文档：`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮均未改，仅 `docs/更新日志.md/.txt` 增加 5.2.1 与 5.3.0 条目
+* 客户端：继续沿用 5.2.0.1 的「查看软总线」调度提示（在线 X86 时本机只做离线兜底）；本轮无代码改动，设置页无新增项
+* Pro 差异：`clientArch()` 仍按 `SUPPORTED_ABIS` 判 `arm64` / `armv7`
+
 **2026/12/14（5.2.0.1）**
 
 * 跟进 FnReader `v5.2.0`（`c99c685`，main 同提交；上版基线 `v5.1.3` `acba6c8`），服务端 `legado-web/manifest` 由 `5.1.3` 升到 `5.2.0`；本版是 5.1.4～5.2.0 的累计提交

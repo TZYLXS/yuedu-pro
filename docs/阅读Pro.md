@@ -660,3 +660,11 @@ token 存 `SharedPreferences`（`githubWishToken` / `githubWishLogin`），不�
 首次同步为什么不用 `POST /api/m/sources/sync` 推全量：实测「本机全量 + `since: 0`」会被服务端当成整库快照，
 删掉本机没有的源（1253 → 995，丢 258 条），只能靠 `backup/sources-*.json` + `POST /api/m/sources` 补回。
 这条坑写进了 `docs/app回传接受规范.md` §9。
+
+## 5.3.0.1（versionCode 5030001）：仅同步服务端 5.3.0，无客户端代码改动
+
+- 版本：服务端 `5.3.0` → 客户端 `5.3.0.1` / `5030001`（两仓共用），上游 tag `v5.3.0`（`3819930`，main 同提交，上版 `v5.2.0` `c99c685`）
+- 服务端改动（与客户端无关）：`store.js` 新增 `preferRemote`（默认 `false`）；`server.js` 在搜索/目录/正文流程按 `preferRemote` 决定是否优先走软总线独立解析引擎，并对 `SOURCE_CHALLENGE` 做 30 分钟按源冷却；`util.js` 新增 `isChallengeResponse`；新增 `install-wizard.cjs`、`wizard/install`、`cmd/install_callback` 与 `libatomic` 探测
+- 契约：`/api/m/*` 未变，`bus-http.js` / `busweights.js` / `remote.js` 零改动，软总线任务类型与超时不变，`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游未改
+- 客户端：无代码改动（`FnReaderConfigDialog.showBus()` 的 X86 调度提示沿用 5.2.0.1）
+- 自检（构建后核对）：badging `5.3.0.1`（`5030001`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条为本版

@@ -865,3 +865,12 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 服务端 Web UI（与客户端无关）：5.1.5 新增「缓存任务」页与 `GET /api/toc/tasks`（返回 `{tasks:[{bookUrl,name,origin,total,tocAt,via,status,device,jobId}],running}`，不属于 `/api/m/*` 契约）、5.1.6～5.1.10 入口改名与 Kindle 主题/底部导航修复
 - 文档：`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮均未改，仅 `docs/更新日志.md/.txt` 增加 5.1.4～5.2.0 条目
 - 自测：① 网页端软总线同时有 X86 与安卓在线时，安卓 `pending` 持续返回空 `jobs` 且面板出现调度提示；② X86 全部离线后安卓能重新领到 `search`/`toc`/`content` 任务；③ 只开安卓时领任务与回传与 5.1.3.1 一致；④ 服务端 `/api/toc/tasks` 只影响网页，不改变任何 `/api/m/*` 响应
+
+## 55 客户端 5.3.0.1（2026-12-15）：仅同步服务端 5.3.0，`/api/m/*` 契约零变化
+
+- 上游：FnReader `v5.3.0`（`3819930`，main 同提交），服务端 `legado-web/manifest` `5.2.0` → `5.3.0`；中间 5.2.1 为安装向导下拉选择，无客户端影响
+- 调度变更（服务端内部）：`store.js` 新增 `preferRemote`（默认 `false`）；开启后 Web 端搜索/目录/正文优先派发给软总线上的独立解析引擎，失败再回退本机。这只是服务端派发策略，`remote.js` 零改动，客户端领任务口径不变
+- 新增内部错误码 `SOURCE_CHALLENGE`：`util.js` 的 `isChallengeResponse` 命中 Cloudflare/风控/人机验证页（强特征或 403/429/503 且文本带风控词）时抛出，按书源冷却 30 分钟，避免两端反复空等。该码只在服务端内部使用，不进入 `/api/m/*` 响应，客户端无需解析
+- 回传口径：`GET /api/m/remote/pending` 响应字段（`jobs`/`waitMs`/`serverTime`/`debug`/`deviceSecret`/`deviceSecretRequired`/`legacySecret`）不变；`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync` 响应结构不变；`bus-http.js` 零改动
+- 文档：`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮均未改，仅 `docs/更新日志.md/.txt` 增加 5.2.1、5.3.0
+- 自测：① 服务端 5.3.0 下安卓端领任务/回传与 5.2.0.1 一致（`pending` 空队列为正常）；② 网页端开启 `preferRemote` 后客户端仍能正常回传结果；③ 书源被 Cloudflare 拦截时网页端提示冷却，客户端侧不出现新的 4xx/5xx；④ 5.2.0.1 的软总线 X86 调度提示在新服务端下仍正确显示
