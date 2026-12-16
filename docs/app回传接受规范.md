@@ -882,3 +882,13 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 客户端修复：新增 `FnReaderConfigDialog.downloadClientApk()`，用 App 内置 `DownloadManager` 带 `X-Api-Token` / `X-Device-Id` 请求头下载（令牌只走请求头，不进 URL，落 external files 的 Download 目录）；`DownloadManager` 被系统禁用或未填令牌时回退浏览器，并给 `/api/m/*` 地址补 `?token=`（服务端 `checkApiToken` 对该路径保留查询参数令牌兼容）
 - 回传口径：`/api/m/client/update`、`/api/m/client/apk/<arch>` 的字段与鉴权规则未改；`/api/m/remote/*`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 通道全部不变；`bus-http.js` / `remote.js` 零改动
 - 自测：① `accessMode=wan` 下点「下载安装包」走内置下载器，通知栏出现进度且不再出现 needLogin 页面；② 未填令牌或下载器不可用时回退浏览器仍能拿到包（URL 带 `?token=`）；③ `accessMode=lan` 下与旧版行为一致；④ 书架/进度/封面/书源/缓存/远程结果回传无变化
+
+## 57 客户端 5.3.2.1（2026-12-16）：仅同步服务端 5.3.2，`/api/m/*` 契约零变化
+
+- 上游：FnReader `v5.3.2`（`c7322c9`，main 同提交；`v5.3.0` / `v5.3.1` 两个 tag 已重指到修复提交 `504cf23`），服务端 `legado-web/manifest` `5.3.0` → `5.3.2`
+- 服务端配置面：`/api/config` 允许把 `downloadDir` / `ebookDir` 指到 `/vol1`–`/vol4` 下 `1000` 目录、`/vol1/@appshare` 与 `/home`（fnOS 用户目录），其余路径仍受白名单约束
+- 升级行为：`install-wizard.cjs` 在目标目录不可写但已存在自定义 `downloadDir` 时直接沿用，不回退默认目录
+- 送审构建：5.3.2 起送审包在源码级剥离 `/* SPECIAL:BEGIN */`…`/* SPECIAL:END */` 块（`tools/strip-special.js`），并由 `tools/assert-review.js` 校验包内不含 `SPECIAL:`、`client-apk`、`/api/m/client/`、`storeLinks` 且 bundle 可 `--check`；正式包不受影响，`/api/m/*` 仍在
+- 回传口径：`/api/m/client/update`、`/api/m/client/apk/<arch>`、`/api/m/remote/*`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 全部不变；`bus-http.js` / `remote.js` 零改动
+- 客户端：无代码改动（沿用 5.3.0.2 的内置下载器与 `?token=` 兜底）
+- 自测：① 5.3.2 服务端下书架/进度/封面/书源/缓存/远程结果回传与 5.3.0.2 一致；② 网页端把下载/缓存位置设到 `/vol2/1000` 等目录能保存且重启后保留；③ App 内「检查客户端更新」仍走内置下载器；④ 送审版（剥离 `client-apk` 后）不影响正式包的任何 `/api/m/*` 调用

@@ -12,6 +12,15 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/16（5.3.2.1）**
+
+* 跟进 FnReader `v5.3.2`（`c7322c9`，main 同提交；上游同时把 `v5.3.0` / `v5.3.1` 两个 tag 重指到修复提交 `504cf23`），服务端 `legado-web/manifest` 由 `5.3.0` 升到 `5.3.2`（含 `5.3.1`）；本版仅同步服务端版本，无客户端代码改动
+* 服务端变更一（5.3.1）：`/api/config` 的 `downloadDir` / `ebookDir` 目录白名单新增 fnOS 的 `/vol1`–`/vol4` 下 `1000` 目录、`/vol1/@appshare` 与 `/home`，允许在这几处自定义下载与电子书目录；安装向导升级时若已存在自定义 `downloadDir` 就直接沿用，不再回退默认目录
+* 服务端变更二（5.3.2）：送审包改为源码级剥离 `/* SPECIAL:BEGIN */`…`/* SPECIAL:END */` 块并做 `--check` 语法校验（新增 `tools/strip-special.js`、`tools/assert-review.js`）；`cmd/install_callback` 追加兼容旧布局的 `runtime/node/lib` 路径；Web 端版本戳同步 `5.3.2`
+* 契约：`/api/m/*` 路径、参数、回传字段、鉴权、超时、错误码与软总线任务类型均未变；`sync.js` 只新增剥离标记与换行整理，`buildSyncPayload` 的 `shelf` / `progress` / `sources` / `disabledSources` / `endpoints` 字段逐项一致；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮均未改，仅 `docs/更新日志.md` / `.txt` 增加 5.3.1、5.3.2 条目
+* 客户端：无代码改动，仍沿用 5.3.0.2 的内置下载器与浏览器 `?token=` 兜底
+* 自检：编译、签名与包内日志校验通过
+
 **2026/12/16（5.3.0.2）**
 
 * 修复「检查客户端更新」下载鉴权：此前查到新包后把 `/api/m/client/apk/<arch>` 直接丢给系统浏览器，浏览器不带 `X-Api-Token`，服务端 `accessMode=wan` 时 `accessGate` 返回 401 `{"error":"需要登录或令牌","needLogin":true}`，表现就是「跳转网站要求登录或令牌」

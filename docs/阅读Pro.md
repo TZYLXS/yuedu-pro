@@ -676,3 +676,11 @@ token 存 `SharedPreferences`（`githubWishToken` / `githubWishLogin`），不�
 - 修复：`FnReaderConfigDialog.downloadClientApk()` 改用 App 内置 `DownloadManager` 发起请求，带 `X-Api-Token` 与 `X-Device-Id` 请求头（令牌只走请求头，不进 URL），下载落到 `Android/data/io.legado.pro/files/Download/<包名>`，通知栏点击即可安装；`DownloadManager` 被系统禁用或未填令牌时回退浏览器，并给 `/api/m/*` 地址补 `?token=`（服务端 5.x 对该路径仍保留查询参数令牌兼容）；GitHub `fallback` 直链行为不变
 - 服务端契约：未变（上游 main 仍为 `3819930` / `v5.3.0`，`/api/m/client/update`、`/api/m/client/apk/<arch>` 字段与鉴权规则不变），本版为纯客户端缺陷修复
 - 自检（构建后核对）：badging `5.3.0.2`（`5030002`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/16（5.3.0.2）**`
+
+## 5.3.2.1（versionCode 5032001）：仅同步服务端 5.3.2，无客户端代码改动
+
+- 版本：服务端 `5.3.2` → 客户端 `5.3.2.1` / `5032001`（两仓共用），上游 tag `v5.3.2`（`c7322c9`，main 同提交）；上游同时把 `v5.3.0` / `v5.3.1` 重指到修复提交 `504cf23`
+- 服务端改动（与客户端无关）：5.3.1 放宽 `/api/config` 的 `downloadDir` / `ebookDir` 到 `/vol1`–`/vol4` 下 `1000`、`/vol1/@appshare`、`/home`，安装升级保留已有自定义目录；5.3.2 送审包改为源码级剥离 `SPECIAL` 块并做 `--check` 语法校验（`tools/strip-special.js`、`tools/assert-review.js`），`cmd/install_callback` 追加 `runtime/node/lib` 兼容路径，`web/index.html` 版本戳 `5.3.2`
+- 契约：`/api/m/*` 未变，`sync.js` 仅新增剥离标记与换行整理、`buildSyncPayload` 字段逐项一致；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游未改
+- 客户端：无代码改动（沿用 5.3.0.2 的 `downloadClientApk()` 内置下载器与 `?token=` 兜底）
+- 自检（构建后核对）：badging `5.3.2.1`（`5032001`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/16（5.3.2.1）**`

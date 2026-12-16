@@ -1,17 +1,18 @@
-# 阅读Pro 5.3.0.2
+# 阅读Pro 5.3.2.1
 
-> 纯客户端缺陷修复版：修复「检查客户端更新」下载时被服务端鉴权拦成 `needLogin` 的问题。服务端契约未变，上游仍为 FnReader `v5.3.0`（`3819930`）。
+> 仅同步服务端版本：跟进 FnReader `v5.3.2`（`c7322c9`），客户端代码零改动。
 
 ## 本版说明
 
-- **修复「检查客户端更新」下载鉴权**：旧实现查到新包后把 `/api/m/client/apk/<arch>` 直接丢给系统浏览器；浏览器不带 `X-Api-Token`，服务端默认 `accessMode=wan` 时 `accessGate` 返回 401 `{"error":"需要登录或令牌","needLogin":true}`，表现就是「跳到网站要求登录或令牌」
-- **改走 App 内置下载器**：新增 `FnReaderConfigDialog.downloadClientApk()`，用 `DownloadManager` 带 `X-Api-Token` 与 `X-Device-Id` 请求头下载，令牌只走请求头不进 URL，落到 App 外部文件目录的 `Download/`，通知栏点一下即可安装
-- **兜底**：`DownloadManager` 被系统禁用或未填令牌时回退浏览器，并给 `/api/m/*` 地址补 `?token=`（服务端 `checkApiToken` 对该路径仍保留查询参数令牌兼容）；GitHub `fallback` 直链行为不变
-- **服务端零变化**：`/api/m/client/update`、`/api/m/client/apk/<arch>` 的路径、参数、返回字段与鉴权规则均未改，其余 `/api/m/*` 与软总线任务类型、超时不变
-- 两仓同步：Pro 与 A4 同一处代码对齐，A4 保留 `clientArch()=a4`、`openWebShelf` 拼 `/app/legado-web`、`rawServer` 判 `/app/`、`serverBase` 的 path 分支等自有差异
+- **本版仅同步服务端版本，无客户端代码改动**：上游 `legado-web/manifest` 由 `5.3.0` 升到 `5.3.2`，`/api/m/*` 契约、软总线任务类型、鉴权与错误码全部未变
+- 服务端 5.3.1：`/api/config` 的 `downloadDir` / `ebookDir` 允许自定义到 fnOS 的 `/vol1`–`/vol4` 下 `1000` 目录、`/vol1/@appshare` 与 `/home`；安装向导升级检测到已有自定义 `downloadDir` 就沿用，不再回退默认目录
+- 服务端 5.3.2：送审包改为源码级剥离 `SPECIAL` 块并做语法校验（`tools/strip-special.js`、`tools/assert-review.js`）；`cmd/install_callback` 追加 `runtime/node/lib` 兼容路径；Web 版本戳同步 `5.3.2`
+- `sync.js` 仅新增剥离标记与换行整理，`/api/m/sync` 的 `shelf` / `progress` / `sources` / `disabledSources` / `endpoints` 逐项未变
+- 客户端：行为与 5.3.0.2 完全一致，含内置 `DownloadManager` 下载客户端包与浏览器 `?token=` 兜底
+- 上游另把 `v5.3.0` / `v5.3.1` 两个 tag 重指到修复提交 `504cf23`（安装回调补 `runtime/node/lib`），`v5.3.2` = `c7322c9`
 
 ## 版本与产物
 
-- versionName `5.3.0.2` / versionCode `5030002`（两仓共用，仍对齐服务端 `5.3.0`）
-- `yuedu_pro_app_5.3.0.2-arm64.apk`（arm64-v8a）、`yuedu_pro_app_5.3.0.2-armv7.apk`（armeabi-v7a）
+- versionName `5.3.2.1` / versionCode `5032001`（两仓共用，对齐服务端 `5.3.2`）
+- `yuedu_pro_app_5.3.2.1-arm64.apk`（arm64-v8a）、`yuedu_pro_app_5.3.2.1-armv7.apk`（armeabi-v7a）
 - 包名 `io.legado.pro`，minSdk 24 / targetSdk 33，v1 + v2 双签，无 debuggable
