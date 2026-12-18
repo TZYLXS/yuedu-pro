@@ -684,3 +684,11 @@ token 存 `SharedPreferences`（`githubWishToken` / `githubWishLogin`），不�
 - 契约：`/api/m/*` 未变，`sync.js` 仅新增剥离标记与换行整理、`buildSyncPayload` 字段逐项一致；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游未改
 - 客户端：无代码改动（沿用 5.3.0.2 的 `downloadClientApk()` 内置下载器与 `?token=` 兜底）
 - 自检（构建后核对）：badging `5.3.2.1`（`5032001`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/16（5.3.2.1）**`
+## 5.3.3.1（versionCode 5033001）：仅同步服务端 5.3.3，无客户端代码改动
+
+- 版本：服务端 `5.3.3` → 客户端 `5.3.3.1` / `5033001`（两仓共用），上游 tag `v5.3.3`（`760814e`，main 同提交，2026-12-18）
+- 服务端改动（安全修复，与客户端无关）：默认只监听 IPv4（`0.0.0.0`）；新增 `ipv6Listen` 配置（默认 `false`，Web 端开关，开启后需重启应用，附公网暴露风险提示）；`store.js` 增加配置项与旧配置迁移，`web/app.js` / `web/index.html` 增加开关与提示，`manifest` 升到 `5.3.3`
+- 字段取值变化（结构未变）：`ipv6Lans` 在 IPv6 监听关闭时返回空数组，开启后恢复 IPv6 地址列表；`lanIp` / `lanIps` / `directBase` 未变
+- 契约：`/api/m/*` 未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮未改
+- 客户端：无代码改动（沿用 5.3.0.2 的 `downloadClientApk()` 内置下载器与 `?token=` 兜底）
+- 自检（构建后核对）：badging `5.3.3.1`（`5033001`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/19（5.3.3.1）**`

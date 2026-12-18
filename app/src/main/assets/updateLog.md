@@ -12,6 +12,14 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/19（5.3.3.1）**
+
+* 跟进 FnReader `v5.3.3`（`760814e`，main 同提交，2026-12-18），服务端 `legado-web/manifest` 由 `5.3.2` 升到 `5.3.3`；本版仅同步服务端版本，无客户端代码改动
+* 服务端变更：默认只监听 IPv4（`tcp.listen(PORT, '0.0.0.0')`），IPv6 改为 Web 端配置 `ipv6Listen`（默认 `false`，开启后写入 `store.config` 并需重启应用才生效，开关附公网暴露风险提示）；`store.js` 增加该配置项并做旧配置迁移，`web/app.js` / `web/index.html` 增加开关与提示，`manifest` 升到 `5.3.3`
+* 关联字段（取值变化、结构不变）：`ipv6Lans` 在 IPv6 监听关闭时返回空数组 `[]`，开启后恢复为 `http://[ip]:<port>` 列表；`lanIp` / `lanIps` / `directBase` 逐项未变，客户端按空数组处理即可，无需改码
+* 契约：`/api/m/*` 路径、参数、回传字段结构、鉴权、超时、错误码与软总线任务类型均未变；上游本轮只改 `docs/更新日志.md`、`docs/更新日志.txt`、`legado-web/app/server/src/server.js`、`store.js`、`legado-web/app/web/app.js`、`web/index.html`、`legado-web/manifest`、`tools/release.py`，`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 均未改
+* 客户端：无代码改动，行为与 5.3.2.1 一致；服务端未开启 IPv6 监听时，「查看软总线 / 局域网地址」不再出现 IPv6 条目
+* 自检：编译、签名与包内日志校验通过
 **2026/12/16（5.3.2.1）**
 
 * 跟进 FnReader `v5.3.2`（`c7322c9`，main 同提交；上游同时把 `v5.3.0` / `v5.3.1` 两个 tag 重指到修复提交 `504cf23`），服务端 `legado-web/manifest` 由 `5.3.0` 升到 `5.3.2`（含 `5.3.1`）；本版仅同步服务端版本，无客户端代码改动

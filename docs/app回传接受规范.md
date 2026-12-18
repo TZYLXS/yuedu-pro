@@ -892,3 +892,12 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 回传口径：`/api/m/client/update`、`/api/m/client/apk/<arch>`、`/api/m/remote/*`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 全部不变；`bus-http.js` / `remote.js` 零改动
 - 客户端：无代码改动（沿用 5.3.0.2 的内置下载器与 `?token=` 兜底）
 - 自测：① 5.3.2 服务端下书架/进度/封面/书源/缓存/远程结果回传与 5.3.0.2 一致；② 网页端把下载/缓存位置设到 `/vol2/1000` 等目录能保存且重启后保留；③ App 内「检查客户端更新」仍走内置下载器；④ 送审版（剥离 `client-apk` 后）不影响正式包的任何 `/api/m/*` 调用
+
+## 58 客户端 5.3.3.1（2026-12-19）：仅同步服务端 5.3.3，`/api/m/*` 契约零变化
+
+- 上游：FnReader `v5.3.3`（`760814e`，main 同提交，2026-12-18），服务端 `legado-web/manifest` `5.3.2` → `5.3.3`；本轮仅 1 个提交 `fix(security): IPv6 listen off by default, opt-in with warning`
+- 监听行为：`tcp.listen` 默认绑定 `0.0.0.0`（仅 IPv4），IPv6 改为配置 `ipv6Listen`（默认 `false`），Web 端设置新增开关，开启后写入 `store.config` 并需重启应用生效，界面附公网暴露风险提示
+- 回传口径变化：设备/局域网信息里的 `ipv6Lans` 在关闭 IPv6 监听时返回空数组 `[]`，开启后恢复 `http://[ip]:<port>` 列表；`lanIp` / `lanIps` / `directBase` 未变，字段结构不变
+- 回传口径不变：`/api/m/client/update`、`/api/m/client/apk/<arch>`、`/api/m/remote/*`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 全部不变；`bus-http.js` / `remote.js` 零改动
+- 客户端：无代码改动
+- 自测：① 5.3.3 服务端（默认 IPv4）下书架/进度/封面/书源/缓存/远程结果回传与升级前一致；② 客户端读到空 `ipv6Lans` 不报错、正常展示 IPv4 局域网地址；③ 网页端开启 IPv6 监听并重启后，`ipv6Lans` 重新出现 IPv6 条目；④ 送审包构建与语法校验仍通过
