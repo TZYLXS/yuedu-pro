@@ -12,6 +12,15 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/19（5.3.4.1）**
+
+* 跟进 FnReader `v5.3.4`（`b22a8b9`，main 同提交，2026-12-19），服务端 `legado-web/manifest` 由 `5.3.3` 升到 `5.3.4`；本版仅同步服务端版本，无客户端代码改动
+* 服务端变更（设备密钥死锁修复）：`remote.js` 在设备记录丢失/重建时，若客户端本次请求带的 `X-Device-Secret` 合法（16–96 位 `A-Za-z0-9_-`），新记录直接沿用该密钥，不再生成新密钥；只有未带或格式不符才签发新密钥并在 `pending` 响应回 `deviceSecret`。`bus-http.js` 仅把该密钥传入 `hello()` 参与判定
+* 契约：`/api/m/*` 路径、参数、回传字段、鉴权、超时、错误码与软总线任务类型均未变，`pending` / `result` 响应字段与状态码一个都没改；修复后服务端重装/丢记录不会再把已配对客户端锁成 401 `device-secret-required`
+* 上游本轮只改 `docs/更新日志.md`、`docs/更新日志.txt`、`legado-web/app/server/src/bus-http.js`、`legado-web/app/server/src/remote.js`、`legado-web/app/web/index.html`、`legado-web/manifest`；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 均未改
+* 客户端：无代码改动，仍按 `X-Device-Secret` 带头领任务与回传
+* 自检：编译、签名与包内日志校验通过
+
 **2026/12/19（5.3.3.1）**
 
 * 跟进 FnReader `v5.3.3`（`760814e`，main 同提交，2026-12-18），服务端 `legado-web/manifest` 由 `5.3.2` 升到 `5.3.3`；本版仅同步服务端版本，无客户端代码改动

@@ -901,3 +901,10 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 回传口径不变：`/api/m/client/update`、`/api/m/client/apk/<arch>`、`/api/m/remote/*`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 全部不变；`bus-http.js` / `remote.js` 零改动
 - 客户端：无代码改动
 - 自测：① 5.3.3 服务端（默认 IPv4）下书架/进度/封面/书源/缓存/远程结果回传与升级前一致；② 客户端读到空 `ipv6Lans` 不报错、正常展示 IPv4 局域网地址；③ 网页端开启 IPv6 监听并重启后，`ipv6Lans` 重新出现 IPv6 条目；④ 送审包构建与语法校验仍通过
+## 59 客户端 5.3.4.1（2026-12-19）：仅同步服务端 5.3.4，`/api/m/*` 契约零变化
+
+- 上游：FnReader `v5.3.4`（`b22a8b9`，main 同提交，2026-12-19），服务端 `legado-web/manifest` `5.3.3` → `5.3.4`；本轮仅 1 个提交 `fix(softbus): adopt client secret on device record rebuild`
+- 设备密钥：`remote.js` 在设备记录丢失/重建（`prev.secret` 为空）时，先校验客户端本次携带的 `X-Device-Secret`（正则 `^[A-Za-z0-9_-]{16,96}$`），合法就直接作为新记录密钥且不再下发 `issuedSecret`；只有缺失或格式不符才生成 24 字节新密钥，并在 `pending` 响应回 `deviceSecret`
+- 回传口径不变：`/api/m/remote/pending`、`/api/m/remote/result` 的请求头（`X-Device-Id` / `X-Device-Secret` / `X-Device-Name` / `X-Device-Model`）与响应字段（`jobs` / `waitMs` / `serverTime` / `debug` / `deviceSecret` / `deviceSecretRequired` / `legacySecret`，结果侧 `ok` / `accepted` / `ignored`）全部未变，401 仍是 `device-secret-required` 系；`/api/m/client/update`、`/api/m/client/apk/<arch>`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 无改动
+- 客户端：无代码改动
+- 自测：① 5.3.4 服务端下领任务/回传与升级前一致；② 服务端删除设备记录或清配置重启后，客户端持原密钥可继续领任务，不再被 401 逼去网页端删设备重连；③ 未带密钥的新设备首次 `pending` 仍下发 `deviceSecret` 并按其落盘；④ 5.3.3 及更早服务端行为不变，可回退

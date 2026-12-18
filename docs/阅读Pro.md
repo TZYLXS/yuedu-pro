@@ -692,3 +692,11 @@ token 存 `SharedPreferences`（`githubWishToken` / `githubWishLogin`），不�
 - 契约：`/api/m/*` 未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮未改
 - 客户端：无代码改动（沿用 5.3.0.2 的 `downloadClientApk()` 内置下载器与 `?token=` 兜底）
 - 自检（构建后核对）：badging `5.3.3.1`（`5033001`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/19（5.3.3.1）**`
+
+## 5.3.4.1（versionCode 5034001）：仅同步服务端 5.3.4，无客户端代码改动
+
+- 版本：服务端 `5.3.4` → 客户端 `5.3.4.1` / `5034001`（两仓共用），上游 tag `v5.3.4`（`b22a8b9`，main 同提交，2026-12-19）
+- 服务端改动（设备密钥死锁修复，与客户端无关）：`remote.js` 在设备记录丢失/重建时优先沿用客户端本次携带的合法 `X-Device-Secret`（16–96 位 `A-Za-z0-9_-`），仅缺失或格式不符才签发新密钥并在 `pending` 响应回 `deviceSecret`；`bus-http.js` 只把该密钥传入 `hello()`，`pending` / `result` 响应字段与状态码零变化
+- 契约：`/api/m/*` 未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮未改
+- 客户端：无代码改动（沿用 5.3.0.2 的 `downloadClientApk()` 内置下载器与 `?token=` 兜底）
+- 自检（构建后核对）：badging `5.3.4.1`（`5034001`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/19（5.3.4.1）**`
