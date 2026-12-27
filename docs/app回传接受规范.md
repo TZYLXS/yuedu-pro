@@ -908,3 +908,12 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 回传口径不变：`/api/m/remote/pending`、`/api/m/remote/result` 的请求头（`X-Device-Id` / `X-Device-Secret` / `X-Device-Name` / `X-Device-Model`）与响应字段（`jobs` / `waitMs` / `serverTime` / `debug` / `deviceSecret` / `deviceSecretRequired` / `legacySecret`，结果侧 `ok` / `accepted` / `ignored`）全部未变，401 仍是 `device-secret-required` 系；`/api/m/client/update`、`/api/m/client/apk/<arch>`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 无改动
 - 客户端：无代码改动
 - 自测：① 5.3.4 服务端下领任务/回传与升级前一致；② 服务端删除设备记录或清配置重启后，客户端持原密钥可继续领任务，不再被 401 逼去网页端删设备重连；③ 未带密钥的新设备首次 `pending` 仍下发 `deviceSecret` 并按其落盘；④ 5.3.3 及更早服务端行为不变，可回退
+
+## 60 客户端 5.3.5.1（2026-12-28）：仅同步服务端 5.3.5，`/api/m/*` 契约零变化
+
+- 上游：FnReader `v5.3.5`（`6c6a24b`，main 同提交，2026-12-20），服务端 `legado-web/manifest` `5.3.4` → `5.3.5`，并新增 `os_min_version=1.1.3100`；本轮 1 个提交 `release(v5.3.5): search/detail UI, os_min_version`
+- Web 端 / 内部实现：搜索页支持返回上一层并调整布局；「手机解析」更名为「外置解析」，并区分结果「来自手机 / 来自引擎」；详情页起点样式调整；内置引擎增加章节数校验，避免 TOC 解析卡住
+- 新增可选字段（向后兼容）：`remote.js` 的 `complete()` 在成功与失败分支都追加 `by: deviceId || ''`（结果侧多带一个设备 ID）；`server.js` 新增 `viaSourceOf(deviceId, fallback='phone')`，用设备列表 + `busweights.deviceKind` 判定（`android → phone`，其它 `→ engine`），并在 `handleSearchSSE` 手机搜索的 `result` 事件与 `books` 条目上增发 `viaSource`
+- 回传口径不变：`/api/m/remote/pending` / `result` 的请求头（`X-Device-Id` / `X-Device-Secret` / `X-Device-Name` / `X-Device-Model`）与响应字段全未变，401 仍 `device-secret-required` 系；`/api/m/client/update`、`/api/m/client/apk/<arch>`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 无改动；`by` / `viaSource` 仅体现在服务端内部与 `/api/m/search` 的 SSE 结果，本端不消费
+- 客户端：无代码改动
+- 自测：① 5.3.5 服务端下书架/进度/封面/书源/缓存/远程结果回传与升级前一致；② 网页端搜索能区分「来自手机 / 来自引擎」，客户端搜索结果展示不变；③ 客户端忽略 `by` / `viaSource` 不报错；④ 5.3.4 及更早服务端行为不变，可回退

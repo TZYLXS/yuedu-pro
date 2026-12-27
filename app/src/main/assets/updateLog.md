@@ -12,6 +12,15 @@
 * 正文出现缺字漏字、内容缺失、排版错乱等情况，有可能是净化规则或简繁转换出现问题。
 * 漫画源看书显示乱码，**阅读与其他软件的源并不通用**，请导入阅读的支持的漫画源！
 
+**2026/12/28（5.3.5.1）**
+
+* 跟进 FnReader `v5.3.5`（`6c6a24b`，main 同提交，2026-12-20），服务端 `legado-web/manifest` 由 `5.3.4` 升到 `5.3.5` 并新增 `os_min_version=1.1.3100`；本版仅同步服务端版本，无客户端代码改动
+* 服务端 / Web 层变更：搜索页支持返回上一层、布局调整；「手机解析」更名为「外置解析」并区分「来自手机 / 来自引擎」；详情页起点样式调整；内置引擎增加章节数校验，避免 TOC 解析卡住
+* 服务端附加字段（向后兼容）：`remote.js` 的 `complete()` 在成功与失败分支都追加 `by: deviceId || ''`；`server.js` 新增 `viaSourceOf(deviceId, fallback='phone')`，用 `remote.listDevices()` + `busweights.deviceKind` 判定 `android → phone`、其它 `→ engine`，并在搜索 SSE 的 `result` 与 `books` 条目增发 `viaSource: "phone" | "engine"`
+* 契约：`/api/m/*` 路径、参数、鉴权头、超时、错误码与软总线任务类型/超时均未变；`by` / `viaSource` 属可选新增字段，客户端不消费，缺省行为与上一版一致
+* 上游本轮改 8 个文件：`docs/更新日志.md`、`docs/更新日志.txt`、`legado-web/app/server/src/remote.js`、`server.js`、`app/web/app.js`、`app/web/index.html`、`app/web/style.css`、`legado-web/manifest`；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 未改
+* 实测结论：客户端零代码改动，界面与回传行为与 5.3.4.1 一致
+
 **2026/12/19（5.3.4.1）**
 
 * 跟进 FnReader `v5.3.4`（`b22a8b9`，main 同提交，2026-12-19），服务端 `legado-web/manifest` 由 `5.3.3` 升到 `5.3.4`；本版仅同步服务端版本，无客户端代码改动
