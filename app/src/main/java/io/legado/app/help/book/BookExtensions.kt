@@ -21,6 +21,13 @@ import java.util.concurrent.ConcurrentHashMap
 val Book.isAudio: Boolean
     get() = isType(BookType.audio)
 
+/**
+ * 视频/短剧书籍。书源运行期 JS 可能直接写旧版小整数 type=4，
+ * 迁移成位标记前也要识别。
+ */
+val Book.isVideo: Boolean
+    get() = isType(BookType.video) || type == BookSourceType.video
+
 val Book.isImage: Boolean
     get() = isType(BookType.image)
 
@@ -196,6 +203,7 @@ fun Book.upType() {
         type = when (type) {
             BookSourceType.image -> BookType.image
             BookSourceType.audio -> BookType.audio
+            BookSourceType.video -> BookType.video
             BookSourceType.file -> BookType.webFile
             else -> BookType.text
         }
@@ -210,6 +218,7 @@ fun BookSource.getBookType(): Int {
         BookSourceType.file -> BookType.text or BookType.webFile
         BookSourceType.image -> BookType.image
         BookSourceType.audio -> BookType.audio
+        BookSourceType.video -> BookType.video
         else -> BookType.text
     }
 }

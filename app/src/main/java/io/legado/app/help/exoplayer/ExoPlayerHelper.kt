@@ -6,14 +6,17 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.datasource.rtmp.RtmpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.offline.DefaultDownloaderFactory
@@ -92,8 +95,49 @@ object ExoPlayerHelper {
     }
 
 
+    /**
+     * 按协议分流的 DataSource：
+     * rtmp/rtmps 走 media3 RTMP 数据源，其余（http(s) 渐进流/HLS 分片/file 等）走缓存+OkHttp。
+     * rtsp:// 由 RtspMediaSource 自行处理，不经过这里。
+     */
+    private val schemeDataSourceFactory: DataSource.Factory by lazy {
+        DataSource.Factory {
+            val defaultDataSource = cacheDataSourceFactory.createDataSource()
+            val rtmpDataSource = RtmpDataSource.Factory().createDataSource()
+            object : DataSource {
+                private var delegate: DataSource? = null
+
+                override fun addTransferListener(transferListener: TransferListener) {
+                    defaultDataSource.addTransferListener(transferListener)
+                    rtmpDataSource.addTransferListener(transferListener)
+                }
+
+                override fun open(dataSpec: DataSpec): Long {
+                    val scheme = dataSpec.uri.scheme?.lowercase().orEmpty()
+                    delegate = if (scheme == "rtmp" || scheme == "rtmps") {
+                        rtmpDataSource
+                    } else {
+                        defaultDataSource
+                    }
+                    return delegate!!.open(dataSpec)
+                }
+
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    return delegate?.read(buffer, offset, length) ?: -1
+                }
+
+                override fun getUri(): Uri? = delegate?.uri
+
+                override fun close() {
+                    delegate?.close()
+                    delegate = null
+                }
+            }
+        }
+    }
+
     private val resolvingDataSource: ResolvingDataSource.Factory by lazy {
-        ResolvingDataSource.Factory(cacheDataSourceFactory) {
+        ResolvingDataSource.Factory(schemeDataSourceFactory) {
             var res = it
 
             if (it.uri.toString().contains(SPLIT_TAG)) {

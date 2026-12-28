@@ -917,3 +917,10 @@ return /(bus[-_]?debug|busmon|\bmonitor\b|\bmock\b|\bfake\b|\be2e\b|\bdebug\b)/i
 - 回传口径不变：`/api/m/remote/pending` / `result` 的请求头（`X-Device-Id` / `X-Device-Secret` / `X-Device-Name` / `X-Device-Model`）与响应字段全未变，401 仍 `device-secret-required` 系；`/api/m/client/update`、`/api/m/client/apk/<arch>`、`/api/m/search`、`/api/m/toc`、`/api/m/content`、`/api/m/sync`、`/api/m/ebook/*` 无改动；`by` / `viaSource` 仅体现在服务端内部与 `/api/m/search` 的 SSE 结果，本端不消费
 - 客户端：无代码改动
 - 自测：① 5.3.5 服务端下书架/进度/封面/书源/缓存/远程结果回传与升级前一致；② 网页端搜索能区分「来自手机 / 来自引擎」，客户端搜索结果展示不变；③ 客户端忽略 `by` / `viaSource` 不报错；④ 5.3.4 及更早服务端行为不变，可回退
+
+## 61 客户端 5.3.5.2（2026-12-29）：新增视频/短剧源播放，`/api/m/*` 契约零变化
+
+- 变更范围：仅客户端本地播放能力。新增 `bookSourceType=4` 与 `BookType.video`（位 1024）识别，新增 `VideoPlayActivity` 与 media3 HLS/RTSP/RTMP 依赖；正文规则输出的 `直链,{headers}` 由播放页解析，不经过 `/api/m/content` 回传结构改造。
+- 回传口径不变：`/api/m/remote/pending`、`/api/m/remote/result`、`/api/m/content`、`/api/m/toc`、`/api/m/sync` 等路径、请求头、响应字段、鉴权与错误码全部未变；视频章节仍按普通章节参与目录与进度同步，服务端无需适配。
+- 客户端：视频类型在书架/详情/继续阅读/切源四个入口直达播放器；不支持 DRM 与私有加密 HLS。
+- 自测（构建侧）：编译、badging 版本、apksigner、无 debuggable、包内 updateLog 首条为 5.3.5.2；真机播放需自备持续推流与局域网可达地址（`127.0.0.1` 在手机上指向手机自身）。

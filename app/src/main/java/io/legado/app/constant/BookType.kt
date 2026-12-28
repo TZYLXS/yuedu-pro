@@ -42,9 +42,14 @@ object BookType {
      */
     const val archive = 0b1000000000
 
+    /**
+     * 1024 视频/短剧，章节内容为 m3u8/rtsp/rtmp 等播放直链
+     */
+    const val video = 0b10000000000
+
     @Target(AnnotationTarget.VALUE_PARAMETER)
     @Retention(AnnotationRetention.SOURCE)
-    @IntDef(text, updateError, audio, image, webFile, local, archive)
+    @IntDef(text, updateError, audio, image, webFile, local, archive, video)
     annotation class Type
 
 

@@ -709,3 +709,14 @@ token 存 `SharedPreferences`（`githubWishToken` / `githubWishLogin`），不�
 - 契约：`/api/m/*` 未变；`docs/APP同步接口.md`、`docs/软总线路由与权重.md`、`docs/AI构建指南.md` 上游本轮未改
 - 客户端：无代码改动（沿用 5.3.0.2 的 `downloadClientApk()` 内置下载器与 `?token=` 兜底）
 - 自检（构建后核对）：badging `5.3.5.1`（`5030501`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/28（5.3.5.1）**`
+
+## 5.3.5.2（versionCode 5030502）：新增视频/短剧源（bookSourceType=4）播放
+
+- 背景：`bookSourceType=4` 的短剧/视频源此前落入文本分支，正文 JS 输出的 m3u8/rtsp/rtmp 直链被当小说正文净化，表现为加载/解析失败；JS 运行期写 `book.type=4` 同样无播放分支。
+- 类型模型：`BookSourceType.video=4`；`BookType.video=0b10000000000`（1024，位标志）；`Book.isVideo` 同时识别位类型与未迁移的小整数 `type=4`；`Book.upType()` 与 `BookSource.getBookType()` 补 `video` 映射。
+- 播放页：新增 `ui/book/video/VideoPlayActivity` 与 `activity_video_play.xml`，复用 `ExoPlayerHelper.createHttpExoPlayer`；通过 `WebBook.getContent(needSave=false)` 取当前章正文，解析首条 `url,{"headers":{...}}`（兼容 `header`、多行直链），校验 http(s)/rtmp/rtmps/rtsp scheme；支持上下集、集标题、切集 `durChapterIndex` 落库、`#print` 调试章跳过、错误 Toast/AppLog、生命周期暂停与释放。
+- 协议支持：新增 `media3-ui`、`media3-exoplayer-hls`、`media3-exoplayer-rtsp`、`media3-datasource-rtmp`（均 1.1.1）；`ExoPlayerHelper` 增加按 scheme 分流的 DataSource——rtmp/rtmps 走 `RtmpDataSource`，其余走缓存+OkHttp 委托，`ResolvingDataSource` 的 `🚧` 头解析（UA/Referer/Cookie 等）对 HLS 分片同样生效；RTSP 由 `RtspMediaSource` 自动接管。
+- 入口：`BookInfoActivity.startReadActivity`、`BooksFragment.open`、`BookshelfFragment2.onItemClick`、`ReadBookActivity.changeTo` 四处增加 `isVideo` 分支（切源时迁移入库后起播放页并 finish 阅读页）；Manifest 注册 `VideoPlayActivity`（singleTask + configChanges）。
+- 限制：仅设备/media3 可解码编码（常见 H.264/AAC），不支持 DRM、私有加密 HLS、弹幕；明文 HTTP 已由 `usesCleartextTraffic` 与 `network_security_config` 放行。
+- 契约：未改 `/api/m/*`、书源 JSON 结构与 FnReader 同步；服务端仍对应 FnReader `5.3.5`。
+- 自检（构建后核对）：badging `5.3.5.2`（`5030502`）、apksigner 通过、manifest 无 debuggable、包内 `assets/updateLog.md` 首条 `**2026/12/29（5.3.5.2）**`。

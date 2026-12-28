@@ -44,6 +44,7 @@ import io.legado.app.receiver.TimeBatteryReceiver
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.book.audio.AudioPlayActivity
+import io.legado.app.ui.book.video.VideoPlayActivity
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
 import io.legado.app.ui.book.changesource.ChangeChapterSourceDialog
@@ -896,9 +897,26 @@ class ReadBookActivity : BaseReadBookActivity(),
         get() = ReadBook.book
 
     override fun changeTo(source: BookSource, book: Book, toc: List<BookChapter>) {
-        if (!book.isAudio) {
-            viewModel.changeTo(book, toc)
-        } else {
+        when {
+            book.isVideo -> {
+                ReadAloud.stop(this)
+                lifecycleScope.launch {
+                    withContext(IO) {
+                        ReadBook.book?.migrateTo(book, toc)
+                        book.removeType(BookType.updateError)
+                        ReadBook.book?.delete()
+                        appDb.bookDao.insert(book)
+                    }
+                    startActivity<VideoPlayActivity> {
+                        putExtra("bookUrl", book.bookUrl)
+                    }
+                    finish()
+                }
+            }
+
+            !book.isAudio -> viewModel.changeTo(book, toc)
+
+            else -> {
             ReadAloud.stop(this)
             lifecycleScope.launch {
                 withContext(IO) {
@@ -912,6 +930,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
                 finish()
             }
+        }
         }
     }
 
